@@ -861,7 +861,7 @@ renderProjects = function () {
         + action('🗓','Project Schedule','View build-up, delivery, show and dismantling dates','openProjectCalendar()')
         + action('🛋️','Furniture Catalogue','Browse the full furniture inventory',"dashboardGo('catalog')")
         + '</div><div class="tf-dash-row tf-dash-row-operations">'
-        + action('📋','Booking','Review confirmed furniture reservations',"dashboardGo('bookings')")
+        + action('＋','Add New Furniture','Add an item to the master furniture catalogue','openAddFurniture()')
         + action('📦','Warehouse Activity','Record dispatches and furniture returns',"dashboardGo('bookings')")
         + action('↕','Item Movement','View items added and permanently deleted','tfOpenItemMovement()')
         + '</div><div class="tf-dash-row tf-dash-row-other">'
@@ -871,7 +871,6 @@ renderProjects = function () {
         + '</div>';
     } else if (isPM) {
       actions = action('▤','My Projects','View your projects and schedules',"dashboardGo('projects')")
-        + action('▣','My Bookings','Review your furniture reservations',"dashboardGo('bookings')")
         + action('▦','Furniture Catalogue','Browse and select available furniture',"dashboardGo('catalog')");
     } else {
       actions = action('▦','Furniture Catalogue','Browse the Build-Up furniture collection',"dashboardGo('catalog')");
