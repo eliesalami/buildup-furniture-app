@@ -1775,10 +1775,14 @@ renderProjects = function () {
   let dirty=false,allowNavigation=false;
   const modalRoot=document.getElementById('modalRoot');
   function projectWork(){
+    const detailsPage=document.getElementById('projectDetailsPage');
+    const detailsVisible=!!(detailsPage&&!detailsPage.classList.contains('hidden'));
+    const detailsEntered=detailsVisible&&['pdName','pdLocation','pdCity','pdStand','pdHall','pdNotes','pdBuildStart','pdBuildEnd','pdShowStart','pdShowEnd','pdDismantleStart','pdDismantleEnd','pdDelivery'].some(function(id){const el=document.getElementById(id);return !!(el&&String(el.value||'').trim());});
     return (typeof selection!=='undefined'&&Object.keys(selection||{}).length>0) ||
       (typeof editing!=='undefined'&&!!editing) ||
       (typeof prototypeProjectDetails!=='undefined'&&!!(prototypeProjectDetails&&String(prototypeProjectDetails.name||'').trim())) ||
-      ['pdName','pdLocation','pdCity','pdStand','pdHall','pdNotes','pdBuildStart','pdBuildEnd','pdShowStart','pdShowEnd','pdDismantleStart','pdDismantleEnd','pdDelivery','projectName','clientName','projectCode'].some(function(id){const el=document.getElementById(id);return !!(el&&String(el.value||'').trim());});
+      detailsEntered ||
+      ['projectName','clientName','projectCode'].some(function(id){const el=document.getElementById(id);return !!(el&&String(el.value||'').trim());});
   }
   function activeWork(){return dirty||projectWork();}
   function block(message){
@@ -1848,6 +1852,35 @@ renderProjects = function () {
     event.preventDefault();
     event.returnValue='';
   });
+
+  // Give project creation an explicit Cancel action; the heading's Back button uses the same safe path.
+  window.tfCancelNewProject=function(){
+    const ok=confirm('Cancel creating this project? All entered project details and furniture selections will be discarded.');
+    if(!ok)return;
+    ['pdName','pdLocation','pdCity','pdStand','pdHall','pdNotes','pdBuildStart','pdBuildEnd','pdShowStart','pdShowEnd','pdDismantleStart','pdDismantleEnd','pdDelivery','projectName','clientName','projectCode','startDate','endDate','projectSelect'].forEach(function(id){const el=document.getElementById(id);if(el)el.value='';});
+    if(typeof selection!=='undefined')selection={};
+    if(typeof editing!=='undefined')editing=null;
+    if(typeof prototypeProjectDetails!=='undefined')prototypeProjectDetails=null;
+    if(typeof tfSelectionContextActive!=='undefined')tfSelectionContextActive=false;
+    dirty=false;
+    if(typeof window.tfDiscardUnfinishedProject==='function')window.tfDiscardUnfinishedProject();
+    allowNavigation=true;
+    try{if(typeof window.navDashboard==='function')window.navDashboard();}
+    finally{allowNavigation=false;}
+  };
+  const detailsPage=document.getElementById('projectDetailsPage');
+  if(detailsPage){
+    const headingBack=detailsPage.querySelector('.project-page-heading button');
+    if(headingBack){headingBack.textContent='Cancel Project';headingBack.setAttribute('onclick','tfCancelNewProject()');}
+    const actions=detailsPage.querySelector('.project-form-actions');
+    if(actions&&!actions.querySelector('#tfCancelNewProject')){
+      const cancel=document.createElement('button');
+      cancel.type='button';cancel.id='tfCancelNewProject';cancel.className='danger';
+      cancel.textContent='Cancel Project';cancel.setAttribute('onclick','tfCancelNewProject()');
+      const continueButton=actions.querySelector('button');
+      if(continueButton)actions.insertBefore(cancel,continueButton);else actions.appendChild(cancel);
+    }
+  }
   // Keep a guard entry behind the current page so the first Back press can be intercepted.
   try{history.pushState({tfWorkGuard:true,at:Date.now()},'',location.href);}catch(e){}
 })();
