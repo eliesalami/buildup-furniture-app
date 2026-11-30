@@ -1649,10 +1649,11 @@ renderProjects = function () {
   renderProjects=function(){
     const result=tfOriginalRenderProjects.apply(this,arguments);
     document.querySelectorAll('#projectsTable tbody tr').forEach(tr=>{
-      const btn=tr.querySelector('button[onclick^="loadProject("]');
-      const m=btn&&/loadProject\('([^']+)'/.exec(btn.getAttribute('onclick')||'');
-      const p=m&&projects.find(x=>x.id===m[1]);
-      if(p)tfAppendProjectReferences(tr.cells[0],p);
+      const nameCell=tr.cells&&tr.cells[0];
+      const nameNode=nameCell&&nameCell.querySelector('b');
+      const projectName=(nameNode&&nameNode.textContent||'').trim();
+      const p=projectName&&projects.find(x=>String(x.project_name||'').trim()===projectName);
+      if(p)tfAppendProjectReferences(nameCell,p);
     });
     return result;
   };
