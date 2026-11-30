@@ -3,7 +3,7 @@
    matches the template: any number of items, the footer moves down, pictures are
    fitted inside their cell, and the print area follows the content. */
 (function (g) {
-  var PREPARED_BY = 'Elie Salami', REQUESTED_BY = '';
+  var PREPARED_BY = 'Elie Salami';
   var EMU = 9525, COL_F_PX = 110, ROW_PX = 58 * 96 / 72;
   var Q = String.fromCharCode(34);
 
@@ -80,7 +80,7 @@
   }
 
   g.tfBuildDeliveryOrder = async function (ctx) {
-    var JSZip = ctx.JSZip, p = ctx.project || {};
+    var JSZip = ctx.JSZip, p = ctx.project || {}, requestedBy = ctx.requestedBy || p.requested_by || '';
     var zip = await JSZip.loadAsync(b64ToBytes(ctx.templateB64));
     var sheet = await zip.file('xl/worksheets/sheet1.xml').async('string');
     var drawingXml = await zip.file('xl/drawings/drawing1.xml').async('string');
@@ -157,7 +157,7 @@
     body.push(`<row r='${r}' spans='1:7' ht='6' customHeight='1'/>`); r++;
     var f = r, f1 = f + 1, f2 = f + 2;
     body.push(row(f, 15, str('A' + f, 10, 'REQUESTED BY') + fill('BC', f, 10) + str('D' + f, 10, 'PREPARED BY') + fill('EFG', f, 10)));
-    body.push(row(f1, 30, str('A' + f1, 26, REQUESTED_BY) + fill('BC', f1, 27) + str('D' + f1, 26, PREPARED_BY) + fill('EFG', f1, 27)));
+    body.push(row(f1, 30, str('A' + f1, 26, requestedBy) + fill('BC', f1, 27) + str('D' + f1, 26, PREPARED_BY) + fill('EFG', f1, 27)));
     body.push(row(f2, 22.05, `<c r='A${f2}' s='4'/>` + fill('BCDEFG', f2, 5)));
     merges.push('A' + f + ':C' + f, 'D' + f + ':G' + f, 'A' + f1 + ':C' + f1, 'D' + f1 + ':G' + f1, 'A' + f2 + ':G' + f2);
     var last = f2;
