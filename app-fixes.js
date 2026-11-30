@@ -1775,9 +1775,9 @@ renderProjects = function () {
   let dirty=false,allowNavigation=false;
   const modalRoot=document.getElementById('modalRoot');
   function projectWork(){
-    return Object.keys(window.selection||{}).length>0 ||
-      !!window.editing ||
-      !!(window.prototypeProjectDetails&&String(window.prototypeProjectDetails.name||'').trim()) ||
+    return (typeof selection!=='undefined'&&Object.keys(selection||{}).length>0) ||
+      (typeof editing!=='undefined'&&!!editing) ||
+      (typeof prototypeProjectDetails!=='undefined'&&!!(prototypeProjectDetails&&String(prototypeProjectDetails.name||'').trim())) ||
       ['pdName','pdLocation','pdCity','pdStand','pdHall','pdNotes','pdBuildStart','pdBuildEnd','pdShowStart','pdShowEnd','pdDismantleStart','pdDismantleEnd','pdDelivery','projectName','clientName','projectCode'].some(function(id){const el=document.getElementById(id);return !!(el&&String(el.value||'').trim());});
   }
   function activeWork(){return dirty||projectWork();}
@@ -1845,7 +1845,6 @@ renderProjects = function () {
   },true);
   window.addEventListener('beforeunload',function(event){
     if(!activeWork())return;
-    if(typeof window.tfResumeUnfinishedProject==='function')window.tfResumeUnfinishedProject();
     event.preventDefault();
     event.returnValue='';
   });
