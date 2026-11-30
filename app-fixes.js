@@ -1631,7 +1631,7 @@ renderProjects = function () {
     if(!cell||!p)return;
     let block=cell.querySelector('.tf-project-references');
     if(!block){block=document.createElement('div');block.className='tf-project-references';block.style.cssText='margin-top:5px;padding:5px 7px;border-left:2px solid #F15A24;background:rgba(241,90,36,.07);font-size:11px;line-height:1.65;color:#d9dfe2;white-space:normal';cell.appendChild(block);}
-    block.innerHTML='<div><strong>PROJECT REF:</strong> '+(p.delivery_reference||'Pending')+'</div><div><strong>DELIVERY LIST:</strong> '+(p.latest_delivery_list_reference||'Not confirmed')+'</div>';
+    block.innerHTML='<div><strong>PROJECT REF:</strong> '+(p.delivery_reference||p.project_reference||'Pending')+'</div>';
   }
   const tfOriginalRenderBookings=renderBookings;
   renderBookings=function(){
