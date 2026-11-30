@@ -1603,7 +1603,7 @@ renderProjects = function () {
   }
   function loadPendingDraft(){pendingDraft=readDraft();updateDraftBanner();}
   const originalEnter=enter;
-  enter=async function(u){await originalEnter.apply(this,arguments);loadPendingDraft();};
+  enter=async function(u){await originalEnter.apply(this,arguments);loadPendingDraft();tfUpdateDeliveryReferenceDisplay($('projectSelect')?.value||'');};
   document.addEventListener('input',function(e){if(e.target&&ids.includes(e.target.id))saveDraft();},true);
   document.addEventListener('change',function(e){if(e.target&&ids.includes(e.target.id))saveDraft();},true);
   ['pick','removePick','continueToCatalogue','loadProject'].forEach(name=>{
@@ -1611,7 +1611,7 @@ renderProjects = function () {
     window[name]=function(){const result=original.apply(this,arguments);saveDraft();return result;};
   });
   const originalRender=render;
-  render=function(){const result=originalRender.apply(this,arguments);saveDraft();return result;};
+  render=function(){const result=originalRender.apply(this,arguments);saveDraft();if(typeof tfUpdateDeliveryReferenceDisplay==='function')tfUpdateDeliveryReferenceDisplay($('projectSelect')?.value||'');return result;};
   const originalClear=clearProject;
   clearProject=function(){
     const selected=Object.keys(selection||{}).length>0;
