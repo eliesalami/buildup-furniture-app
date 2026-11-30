@@ -1627,6 +1627,35 @@ renderProjects = function () {
     const p=projects.find(x=>x.id===(projectId||select.value));
     box.innerHTML=p?'<div><strong>PROJECT REF:</strong> '+(p.delivery_reference||'Not assigned yet')+'</div><div><strong>CURRENT DELIVERY LIST:</strong> '+(p.latest_delivery_list_reference||'Not confirmed yet')+'</div>':'<div>Select an existing project to view its references.</div>';
   }
+  function tfAppendProjectReferences(cell,p){
+    if(!cell||!p)return;
+    let block=cell.querySelector('.tf-project-references');
+    if(!block){block=document.createElement('div');block.className='tf-project-references';block.style.cssText='margin-top:5px;padding:5px 7px;border-left:2px solid #F15A24;background:rgba(241,90,36,.07);font-size:11px;line-height:1.65;color:#d9dfe2;white-space:normal';cell.appendChild(block);}
+    block.innerHTML='<div><strong>PROJECT REF:</strong> '+(p.delivery_reference||'Pending')+'</div><div><strong>DELIVERY LIST:</strong> '+(p.latest_delivery_list_reference||'Not confirmed')+'</div>';
+  }
+  const tfOriginalRenderBookings=renderBookings;
+  renderBookings=function(){
+    const result=tfOriginalRenderBookings.apply(this,arguments);
+    document.querySelectorAll('#bookingsTable tbody tr').forEach(tr=>{
+      const btn=tr.querySelector('button[onclick^="editBooking("]');
+      const m=btn&&/editBooking\('([^']+)'/.exec(btn.getAttribute('onclick')||'');
+      const b=m&&bookings.find(x=>x.id===m[1]);
+      const p=b&&projects.find(x=>x.id===b.project_id);
+      if(p)tfAppendProjectReferences(tr.cells[0],p);
+    });
+    return result;
+  };
+  const tfOriginalRenderProjects=renderProjects;
+  renderProjects=function(){
+    const result=tfOriginalRenderProjects.apply(this,arguments);
+    document.querySelectorAll('#projectsTable tbody tr').forEach(tr=>{
+      const btn=tr.querySelector('button[onclick^="loadProject("]');
+      const m=btn&&/loadProject\('([^']+)'/.exec(btn.getAttribute('onclick')||'');
+      const p=m&&projects.find(x=>x.id===m[1]);
+      if(p)tfAppendProjectReferences(tr.cells[0],p);
+    });
+    return result;
+  };
   async function tfConfirmCurrentDeliveryList(projectId,projectName){
     if(!projectId){const q=await sb.from('projects').select('*').eq('project_name',projectName).eq('created_by',user.id).order('created_at',{ascending:false}).limit(1).maybeSingle();if(q.error)throw q.error;projectId=q.data?.id||'';}
     if(!projectId)throw new Error('Confirmed project not found.');
@@ -1638,7 +1667,7 @@ renderProjects = function () {
     const snapshot={project:{id:p.id,name:p.project_name,client_name:p.client_name,location:loc||p.location||'',project_details:d,project_reference:p.delivery_reference||null},requested_by:req,items:lines.map(line=>{const it=items.find(x=>x.id===line.furniture_id)||{},cat=cats.find(x=>x.id===it.category_id)||{};return {item_code:line.item_code||it.item_code||'',description:line.description||it.description||it.name||'',quantity:Number(line.quantity||0),unit:it.unit||'NOS.',category:cat.name||'OTHER ITEMS'};})};
     const r=await sb.rpc('reserve_project_delivery_list_version',{p_project_id:projectId,p_snapshot:snapshot});if(r.error)throw r.error;const v=Array.isArray(r.data)?r.data[0]:r.data;if(!v?.delivery_list_reference)throw new Error('Delivery list reference was not generated.');
     projects=projects.map(x=>x.id===projectId?{...x,delivery_reference:v.project_reference,latest_delivery_list_reference:v.delivery_list_reference,latest_delivery_list_version:v.version_number}:x);
-    tfUpdateDeliveryReferenceDisplay(projectId);toast('Confirmed: '+v.delivery_list_reference);
+    tfUpdateDeliveryReferenceDisplay(projectId);renderBookings();renderProjects();toast('Confirmed: '+v.delivery_list_reference);
   }
   const originalBookingSave=saveBooking;
   saveBooking=async function(){
