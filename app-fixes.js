@@ -1184,13 +1184,14 @@ renderProjects = function () {
     await baseMoreInfo(id);
     const box=document.querySelector('#modalRoot .modalbox');
     if(!box)return;
-    const area=box.querySelector('.tf-photo-gallery')||box;
+    const footer=box.lastElementChild;
     if(tfIsOwner()){
-      if(!area.querySelector('.tf-request-delete')){
+      if(!box.querySelector('.tf-request-delete')){
         const b=document.createElement('button');b.className='danger tf-request-delete';
         b.textContent='Request Permanent Deletion';
+        b.style.marginRight='auto';
         b.onclick=()=>tfRequestFurnitureDeletion(id);
-        area.appendChild(b);
+        footer.insertBefore(b,footer.firstChild);
       }
     }else if(tfIsManager()){
       // Manager can edit and maintain photos, but receives no item-delete control.
