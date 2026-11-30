@@ -1797,6 +1797,27 @@ renderProjects = function () {
   }
   document.addEventListener('input',markDirty,true);
   document.addEventListener('change',markDirty,true);
+  // Prevent accidental modal dismissal; only an explicit Cancel/Discard may abandon an edit.
+  document.addEventListener('click',function(event){
+    if(!dirty)return;
+    const modal=event.target&&event.target.closest?event.target.closest('#modalRoot .modal'):null;
+    if(!modal)return;
+    const closeButton=event.target.closest&&event.target.closest('#modalRoot button');
+    const label=String(closeButton&&closeButton.textContent||'').trim().toLowerCase();
+    const isBackdrop=event.target===modal;
+    const isCloseGlyph=!!closeButton&&(/^(✕|×|x)$/.test(label));
+    const isExplicitCancel=!!closeButton&&(/cancel|discard/.test(label));
+    if(isBackdrop||isCloseGlyph){
+      event.preventDefault();event.stopImmediatePropagation();
+      toast('Please save your changes or use Cancel to discard them before closing this form.');
+      return;
+    }
+    if(isExplicitCancel){
+      if(!confirm('Discard the unsaved changes in this form?')){
+        event.preventDefault();event.stopImmediatePropagation();
+      }
+    }
+  },true);
   // A form disappearing means it was explicitly cancelled or successfully completed.
   if(modalRoot&&window.MutationObserver){
     const observer=new MutationObserver(function(){
