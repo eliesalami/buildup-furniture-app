@@ -387,7 +387,7 @@ saveBooking=async function(){const hadSelection=Object.keys(selection).length>0;
     const photo=(tfPhotoCache[id]||[]).find(x=>x.id===imageId);
     if(photo)zoom(photo.url,items.find(x=>x.id===id)?.description||items.find(x=>x.id===id)?.name||'Furniture Photo');
   };
-  function tfGalleryHtml(id,list){
+  function tfGalleryHtml(id,list,editMode=false){
     const item=items.find(x=>x.id===id),title=esc(item?.description||item?.name||'Furniture');
     const main=list[0];
     const mainHtml=main
@@ -397,10 +397,10 @@ saveBooking=async function(){const hadSelection=Object.keys(selection).length>0;
       '<div class="tf-photo-thumb">'+
         (index===0?'<div class="tf-photo-main-label">MAIN CATALOGUE PHOTO</div>':'<div class="tf-photo-main-label">PHOTO '+(index+1)+'</div>')+
         '<img src="'+esc(p.url)+'" alt="'+title+' photo '+(index+1)+'" onclick="tfZoomItemPhoto(\''+id+'\',\''+p.id+'\')">'+
-        ((role==='owner'||role==='manager')?'<div class="tf-photo-actions">'+(index===0?'<span class="muted small">Main photo</span>':'<button onclick="tfSetMainFurniturePhoto(\''+id+'\',\''+p.id+'\')">Make Main</button>')+'<button class="danger" onclick="tfDeleteFurniturePhoto(\''+id+'\',\''+p.id+'\')">Remove</button></div>':'')+
+        ((editMode&&(role==='owner'||role==='manager'))?'<div class="tf-photo-actions">'+(index===0?'<span class="muted small">Main photo</span>':'<button onclick="tfSetMainFurniturePhoto(\''+id+'\',\''+p.id+'\')">Make Main</button>')+'<button class="danger" onclick="tfDeleteFurniturePhoto(\''+id+'\',\''+p.id+'\')">Remove</button></div>':'')+
       '</div>'
     ).join('');
-    const tools=(role==='owner'||role==='manager')
+    const tools=(editMode&&(role==='owner'||role==='manager'))
       ?'<div class="tf-photo-tools"><div class="field"><label>Replace Main Photo</label><input type="file" accept="image/*" onchange="tfReplaceMainFurniturePhoto(\''+id+'\',this)"><p class="muted small">The new photo replaces the current main photo.</p></div><div class="field"><label>Add More Photos</label><input type="file" accept="image/*" multiple onchange="tfAddFurniturePhotos(\''+id+'\',this)"><p class="muted small">Add extra angles without removing existing photos.</p></div></div>'
       :'';
     return '<section class="tf-photo-gallery"><div class="row" style="margin-bottom:8px"><b class="grow">Furniture Photos</b><span class="muted small">'+list.length+' photo'+(list.length===1?'':'s')+'</span></div>'+mainHtml+(thumbs?'<div class="tf-photo-thumbs">'+thumbs+'</div>':'')+tools+'</section>';
@@ -414,10 +414,22 @@ saveBooking=async function(){const hadSelection=Object.keys(selection).length>0;
       const header=box&&box.firstElementChild;
       if(!box||!header)return;
       const oldPhoto=header.nextElementSibling;
-      const html=tfGalleryHtml(id,tfPhotoCache[id]||[]);
+      const html=tfGalleryHtml(id,tfPhotoCache[id]||[],false);
       if(oldPhoto)oldPhoto.outerHTML=html;
       else header.insertAdjacentHTML('afterend',html);
     }catch(e){toast('Could not load furniture photos: '+(e.message||String(e)));}
+  };
+  const tfEditFurnitureInfoBase=editFurnitureInfo;
+  editFurnitureInfo=function(id){
+    tfEditFurnitureInfoBase(id);
+    if(role!=='owner')return;
+    const box=document.querySelector('#modalRoot .modalbox');
+    const header=box&&box.firstElementChild;
+    if(!box||!header)return;
+    const html=tfGalleryHtml(id,tfPhotoCache[id]||[],true);
+    const oldGallery=box.querySelector('.tf-photo-gallery');
+    if(oldGallery)oldGallery.outerHTML=html;
+    else header.insertAdjacentHTML('afterend',html);
   };
   async function tfUploadImage(id,file){
     if(!file||!file.type||!file.type.startsWith('image/'))throw new Error('Please choose a valid image file.');
