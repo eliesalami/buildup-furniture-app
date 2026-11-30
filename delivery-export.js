@@ -80,7 +80,7 @@
   }
 
   g.tfBuildDeliveryOrder = async function (ctx) {
-    var JSZip = ctx.JSZip, p = ctx.project || {}, requestedBy = ctx.requestedBy || p.requested_by || '';
+    var JSZip = ctx.JSZip, p = ctx.project || {}, requestedBy = ctx.requestedBy || p.requested_by || '', deliveryListReference = p.delivery_list_reference || '';
     var zip = await JSZip.loadAsync(b64ToBytes(ctx.templateB64));
     var sheet = await zip.file('xl/worksheets/sheet1.xml').async('string');
     var drawingXml = await zip.file('xl/drawings/drawing1.xml').async('string');
@@ -90,6 +90,7 @@
     var sdStart = sheet.indexOf('<sheetData>') + 11, sdEnd = sheet.indexOf('</sheetData>');
     var rows = splitRows(sheet.slice(sdStart, sdEnd));
     var header = rows.filter(function (r) { return r.r <= 8; }).map(function (r) { return r.xml; });
+    header = header.map(function (x) { return x.indexOf('<row r=' + Q + '7' + Q) === 0 ? row(7, 18, str('A7', 10, 'DELIVERY LIST REF.') + fill('B', 7, 15) + str('C7', 16, deliveryListReference) + fill('DEFG', 7, 18)) : x; });
 
     // ---- header fields (rows 3-6)
     var d6 = toSerialOrText(p.start_date);
@@ -131,7 +132,7 @@
     }
 
     // ---- item rows (styles come from the form: 8/9 category, 2/3/11 items)
-    var body = [], merges = [], r = 9, serialNo = 1, firstItem = null, lastItem = null;
+    var body = [], merges = ['A7:B7', 'C7:G7'], r = 9, serialNo = 1, firstItem = null, lastItem = null;
     for (var gi = 0; gi < groups.length; gi++) {
       var name = String(groups[gi][0]).toUpperCase(), entries = groups[gi][1];
       body.push(row(r, 18, str('A' + r, 8, name) + fill('BCDEFG', r, 9)));
