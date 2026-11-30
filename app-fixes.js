@@ -1821,7 +1821,7 @@ renderProjects = function () {
   // A form disappearing means it was explicitly cancelled or successfully completed.
   if(modalRoot&&window.MutationObserver){
     const observer=new MutationObserver(function(){
-      if(!modalRoot.querySelector('.modalbox'))dirty=false;
+      if(!modalRoot.querySelector('form'))dirty=false;
     });
     observer.observe(modalRoot,{childList:true,subtree:true});
   }
