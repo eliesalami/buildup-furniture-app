@@ -497,8 +497,7 @@ saveBooking=async function(){const hadSelection=Object.keys(selection).length>0;
     try{
       const list=await tfFetchItemPhotos(id),photo=list.find(x=>x.id===imageId);
       if(!photo)throw new Error('Photo not found.');
-      const {error}=await sb.from('furniture_images').delete().eq('id',imageId);
-      if(error)throw error;
+      const {error}=await sb.from('furniture_images').delete().eq('id',imageId);      if(error)throw error;
       const {error:storageError}=await sb.storage.from('furniture-images').remove([photo.storage_path]);
       const remaining=list.filter(x=>x.id!==imageId);
       for(let index=0;index<remaining.length;index++){
@@ -997,8 +996,7 @@ renderProjects = function () {
 
   function photoList(id) {
     return (window.tfPhotoLists && window.tfPhotoLists[id]) || [];
-  }
-  function addControls(frame, list, index, onChange) {
+  }  function addControls(frame, list, index, onChange) {
     if (!frame || list.length < 2) return null;
     frame.classList.add('tf-carousel-frame');
     const nav=document.createElement('div');
@@ -1497,8 +1495,7 @@ renderProjects = function () {
         input.addEventListener('blur',clamp);
       }
       if(Number(input.value)>max)input.value=String(max);
-      if(max<1)input.value='0';
-    });
+      if(max<1)input.value='0';    });
   }
   function refreshSelectionButton(){
     if(!button)return;
@@ -1801,7 +1798,9 @@ renderProjects = function () {
       .some(el=>!ignoreField(el)&&!el.disabled));
     const selectionActive=typeof selection!=='undefined'&&Object.keys(selection||{}).length>0;
     const editingActive=typeof editing!=='undefined'&&!!editing;
-    const projectInputs=Array.from(document.querySelectorAll('#catalogView input,#catalogView select,#projectDetailsPage input,#projectDetailsPage select,#projectDetailsPage textarea'))
+    // Catalogue search, category and display controls are browsing tools, not unsaved project work.
+    // Only values in the project-details form can arm this form-level guard.
+    const projectInputs=Array.from(document.querySelectorAll('#projectDetailsPage input,#projectDetailsPage select,#projectDetailsPage textarea'))
       .some(el=>isVisible(el)&&!ignoreField(el)&&String(el.value||'').trim()!=='');
     // A dirty flag only matters while its editable form is still on screen.
     // Read-only information modals and stale hidden form values are not unfinished work.
