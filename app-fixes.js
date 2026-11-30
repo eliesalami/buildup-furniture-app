@@ -1777,7 +1777,11 @@ renderProjects = function () {
   function projectWork(){
     const ids=['pdName','pdLocation','pdCity','pdStand','pdHall','pdNotes','pdBuildStart','pdBuildEnd','pdShowStart','pdShowEnd','pdDismantleStart','pdDismantleEnd','pdDelivery','projectName','clientName','projectCode'];
     const entered=ids.some(id=>{const el=document.getElementById(id);return !!(el&&String(el.value||'').trim());});
-    return entered ||
+    // Opening the new-project page starts a work session, even before the first field is filled.
+    // This closes the gap where Back was unguarded on a blank project form.
+    const detailsPage=document.getElementById('projectDetailsPage');
+    const projectPageOpen=!!(detailsPage&&!detailsPage.classList.contains('hidden'));
+    return projectPageOpen || entered ||
       (typeof selection!=='undefined'&&Object.keys(selection||{}).length>0) ||
       (typeof editing!=='undefined'&&!!editing) ||
       (typeof prototypeProjectDetails!=='undefined'&&!!(prototypeProjectDetails&&String(prototypeProjectDetails.name||'').trim()));
