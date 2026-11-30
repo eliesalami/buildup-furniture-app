@@ -1772,7 +1772,7 @@ renderProjects = function () {
 (function(){
   if(window.__tfGlobalWorkGuardV2)return;
   window.__tfGlobalWorkGuardV2=true;
-  let dirty=false,allowNavigation=false,pushingGuard=false;
+  let dirty=false,allowNavigation=false,pushingGuard=false,guardArmed=false;
   const nativePushState=history.pushState.bind(history);
   function projectWork(){
     const ids=['pdName','pdLocation','pdCity','pdStand','pdHall','pdNotes','pdBuildStart','pdBuildEnd','pdShowStart','pdShowEnd','pdDismantleStart','pdDismantleEnd','pdDelivery','projectName','clientName','projectCode'];
@@ -1798,10 +1798,13 @@ renderProjects = function () {
     return dirty||detailsVisible||modalVisible||selectionActive||editingActive||projectInputs||projectWork();
   }
   function pushGuard(){
-    if(allowNavigation||pushingGuard||!activeWork())return;
+    if(allowNavigation||pushingGuard)return;
+    if(!activeWork()){guardArmed=false;return;}
+    if(guardArmed)return;
     try{
       pushingGuard=true;
       nativePushState({tfWorkGuardV2:true,nonce:Date.now()+Math.random()},'',location.href);
+      guardArmed=true;
     }catch(e){}finally{pushingGuard=false;}
   }
   // Keep a protection entry on top even when the app itself adds history entries.
