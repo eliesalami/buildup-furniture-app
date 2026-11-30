@@ -1766,3 +1766,89 @@ renderProjects = function () {
     return baseContinue.apply(this,arguments);
   };
 })();
+
+
+/* ===== Global unfinished-work guard: protect every active form and project workflow ===== */
+(function(){
+  if(window.__tfGlobalWorkGuardInstalled)return;
+  window.__tfGlobalWorkGuardInstalled=true;
+  let dirty=false,allowNavigation=false;
+  const modalRoot=document.getElementById('modalRoot');
+  function projectWork(){
+    return Object.keys(window.selection||{}).length>0 ||
+      !!window.editing ||
+      !!(window.prototypeProjectDetails&&String(window.prototypeProjectDetails.name||'').trim()) ||
+      ['pdName','pdLocation','pdCity','pdStand','pdHall','pdNotes','pdBuildStart','pdBuildEnd','pdShowStart','pdShowEnd','pdDismantleStart','pdDismantleEnd','pdDelivery','projectName','clientName','projectCode'].some(function(id){const el=document.getElementById(id);return !!(el&&String(el.value||'').trim());});
+  }
+  function activeWork(){return dirty||projectWork();}
+  function block(message){
+    if(allowNavigation||!activeWork())return false;
+    toast(message||'Please finish and save this work, or use Cancel before leaving this page.');
+    return true;
+  }
+  function markDirty(e){
+    const el=e.target;
+    if(!el||!el.matches||!el.matches('input,textarea,select'))return;
+    if(el.closest('#modalRoot')||el.closest('#projectDetailsPage'))dirty=true;
+  }
+  document.addEventListener('input',markDirty,true);
+  document.addEventListener('change',markDirty,true);
+  // A form disappearing means it was explicitly cancelled or successfully completed.
+  if(modalRoot&&window.MutationObserver){
+    const observer=new MutationObserver(function(){
+      if(!modalRoot.querySelector('.modalbox'))dirty=false;
+    });
+    observer.observe(modalRoot,{childList:true,subtree:true});
+  }
+  function guarded(name){
+    const base=window[name];
+    if(typeof base!=='function'||base.__tfWorkGuarded)return;
+    const wrapped=function(){
+      if(block())return;
+      return base.apply(this,arguments);
+    };
+    wrapped.__tfWorkGuarded=true;
+    window[name]=wrapped;
+  }
+  ['navDashboard','navProjects','navCatalogue','navBookings','dashboardGo','showTab','loadProject'].forEach(guarded);
+
+  // Continuing from project details to furniture selection is part of the same workflow.
+  const continueBase=window.continueToCatalogue;
+  if(typeof continueBase==='function'&&!continueBase.__tfWorkGuarded){
+    const wrappedContinue=function(){
+      allowNavigation=true;
+      try{return continueBase.apply(this,arguments);}
+      finally{allowNavigation=false;}
+    };
+    wrappedContinue.__tfWorkGuarded=true;
+    window.continueToCatalogue=wrappedContinue;
+  }
+
+  // A deliberate project clear/cancel releases the project-work lock only when it succeeds.
+  const clearBase=window.clearProject;
+  if(typeof clearBase==='function'&&!clearBase.__tfWorkGuarded){
+    const wrappedClear=function(){
+      const result=clearBase.apply(this,arguments);
+      setTimeout(function(){if(!projectWork())dirty=false;},0);
+      return result;
+    };
+    wrappedClear.__tfWorkGuarded=true;
+    window.clearProject=wrappedClear;
+  }
+
+  // Trap browser Back while work is active. The browser's own leave warning covers refresh/close.
+  window.addEventListener('popstate',function(event){
+    if(!activeWork()||allowNavigation)return;
+    event.stopImmediatePropagation();
+    history.pushState({tfWorkGuard:true,at:Date.now()},'',location.href);
+    toast('You have unfinished work. Save it or cancel it before leaving this page.');
+  },true);
+  window.addEventListener('beforeunload',function(event){
+    if(!activeWork())return;
+    if(typeof window.tfResumeUnfinishedProject==='function')window.tfResumeUnfinishedProject();
+    event.preventDefault();
+    event.returnValue='';
+  });
+  // Keep a guard entry behind the current page so the first Back press can be intercepted.
+  try{history.pushState({tfWorkGuard:true,at:Date.now()},'',location.href);}catch(e){}
+})();
