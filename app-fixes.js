@@ -1772,7 +1772,7 @@ renderProjects = function () {
 (function(){
   if(window.__tfGlobalWorkGuardInstalled)return;
   window.__tfGlobalWorkGuardInstalled=true;
-  let dirty=false,allowNavigation=false;
+  let dirty=false,allowNavigation=false,guardArmed=false;
   const modalRoot=document.getElementById('modalRoot');
   function projectWork(){
     const detailsPage=document.getElementById('projectDetailsPage');
@@ -1785,6 +1785,13 @@ renderProjects = function () {
       ['projectName','clientName','projectCode'].some(function(id){const el=document.getElementById(id);return !!(el&&String(el.value||'').trim());});
   }
   function activeWork(){return dirty||projectWork();}
+  function armBrowserBackGuard(){
+    if(allowNavigation||!activeWork()||guardArmed)return;
+    try{
+      history.pushState({tfWorkGuard:true,at:Date.now()},'',location.href);
+      guardArmed=true;
+    }catch(e){}
+  }
   function block(message){
     if(allowNavigation||!activeWork())return false;
     toast(message||'Please finish and save this work, or use Cancel before leaving this page.');
@@ -1795,8 +1802,9 @@ renderProjects = function () {
     if(!el||!el.matches||!el.matches('input,textarea,select'))return;
     if(el.closest('#modalRoot')||el.closest('#projectDetailsPage'))dirty=true;
   }
-  document.addEventListener('input',markDirty,true);
-  document.addEventListener('change',markDirty,true);
+  document.addEventListener('input',function(e){markDirty(e);armBrowserBackGuard();},true);
+  document.addEventListener('change',function(e){markDirty(e);armBrowserBackGuard();},true);
+  document.addEventListener('click',function(){setTimeout(armBrowserBackGuard,0);},true);
   // Prevent accidental modal dismissal; only an explicit Cancel/Discard may abandon an edit.
   document.addEventListener('click',function(event){
     if(!dirty)return;
@@ -1863,9 +1871,15 @@ renderProjects = function () {
 
   // Trap browser Back while work is active. The browser's own leave warning covers refresh/close.
   window.addEventListener('popstate',function(event){
+    guardArmed=false;
     if(!activeWork()||allowNavigation)return;
     event.stopImmediatePropagation();
-    history.pushState({tfWorkGuard:true,at:Date.now()},'',location.href);
+    // Immediately put a fresh same-page entry back into history. This keeps
+    // the user on the current app page even after repeated Back-button presses.
+    try{
+      history.pushState({tfWorkGuard:true,at:Date.now()},'',location.href);
+      guardArmed=true;
+    }catch(e){}
     toast('You have unfinished work. Save it or cancel it before leaving this page.');
   },true);
   window.addEventListener('beforeunload',function(event){
@@ -1902,6 +1916,6 @@ renderProjects = function () {
       if(continueButton)actions.insertBefore(cancel,continueButton);else actions.appendChild(cancel);
     }
   }
-  // Keep a guard entry behind the current page so the first Back press can be intercepted.
-  try{history.pushState({tfWorkGuard:true,at:Date.now()},'',location.href);}catch(e){}
+  // Arm only when work begins, not merely when the app loads.
+  armBrowserBackGuard();
 })();
