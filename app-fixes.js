@@ -1768,119 +1768,98 @@ renderProjects = function () {
 })();
 
 
-/* ===== Global unfinished-work guard: protect every active form and project workflow ===== */
+/* ===== Global unfinished-work guard: comprehensive project/form protection ===== */
 (function(){
-  if(window.__tfGlobalWorkGuardInstalled)return;
-  window.__tfGlobalWorkGuardInstalled=true;
-  let dirty=false,allowNavigation=false,guardArmed=false;
-  const modalRoot=document.getElementById('modalRoot');
+  if(window.__tfGlobalWorkGuardV2)return;
+  window.__tfGlobalWorkGuardV2=true;
+  let dirty=false,allowNavigation=false,pushingGuard=false;
+  const nativePushState=history.pushState.bind(history);
   function projectWork(){
-    const detailsPage=document.getElementById('projectDetailsPage');
-    const detailsVisible=!!(detailsPage&&!detailsPage.classList.contains('hidden'));
-    const detailsEntered=detailsVisible&&['pdName','pdLocation','pdCity','pdStand','pdHall','pdNotes','pdBuildStart','pdBuildEnd','pdShowStart','pdShowEnd','pdDismantleStart','pdDismantleEnd','pdDelivery'].some(function(id){const el=document.getElementById(id);return !!(el&&String(el.value||'').trim());});
-    return (typeof selection!=='undefined'&&Object.keys(selection||{}).length>0) ||
+    const ids=['pdName','pdLocation','pdCity','pdStand','pdHall','pdNotes','pdBuildStart','pdBuildEnd','pdShowStart','pdShowEnd','pdDismantleStart','pdDismantleEnd','pdDelivery','projectName','clientName','projectCode'];
+    const entered=ids.some(id=>{const el=document.getElementById(id);return !!(el&&String(el.value||'').trim());});
+    return entered ||
+      (typeof selection!=='undefined'&&Object.keys(selection||{}).length>0) ||
       (typeof editing!=='undefined'&&!!editing) ||
-      (typeof prototypeProjectDetails!=='undefined'&&!!(prototypeProjectDetails&&String(prototypeProjectDetails.name||'').trim())) ||
-      detailsEntered ||
-      ['projectName','clientName','projectCode'].some(function(id){const el=document.getElementById(id);return !!(el&&String(el.value||'').trim());});
+      (typeof prototypeProjectDetails!=='undefined'&&!!(prototypeProjectDetails&&String(prototypeProjectDetails.name||'').trim()));
   }
   function activeWork(){return dirty||projectWork();}
-  function armBrowserBackGuard(){
-    if(allowNavigation||!activeWork()||guardArmed)return;
+  function pushGuard(){
+    if(allowNavigation||pushingGuard||!activeWork())return;
     try{
-      history.pushState({tfWorkGuard:true,at:Date.now()},'',location.href);
-      guardArmed=true;
-    }catch(e){}
+      pushingGuard=true;
+      nativePushState({tfWorkGuardV2:true,nonce:Date.now()+Math.random()},'',location.href);
+    }catch(e){}finally{pushingGuard=false;}
   }
-  function block(message){
+  // Keep a protection entry on top even when the app itself adds history entries.
+  history.pushState=function(state,title,url){
+    const result=nativePushState(state,title,url);
+    if(!pushingGuard&&activeWork())pushGuard();
+    return result;
+  };
+  function ignoreField(el){
+    if(!el||!el.matches||!el.matches('input,textarea,select'))return true;
+    if(el.disabled||el.type==='hidden'||el.type==='submit'||el.type==='button'||el.type==='reset')return true;
+    if(el.type==='search'||/search|filter|login|email|password/i.test((el.id||'')+' '+(el.name||'')))return true;
+    return false;
+  }
+  function markWork(e){
+    const el=e.target;
+    if(ignoreField(el))return;
+    const relevant=el.closest('#projectDetailsPage,#modalRoot,form') ||
+      /^(projectName|clientName|projectCode|startDate|endDate|pd)/.test(el.id||'');
+    if(relevant){dirty=true;pushGuard();}
+  }
+  document.addEventListener('input',markWork,true);
+  document.addEventListener('change',markWork,true);
+  document.addEventListener('click',function(){if(activeWork())setTimeout(pushGuard,0);},true);
+  document.addEventListener('focusin',function(e){if(activeWork())pushGuard();},true);
+
+  function blocked(){
     if(allowNavigation||!activeWork())return false;
-    toast(message||'Please finish and save this work, or use Cancel before leaving this page.');
+    if(typeof toast==='function')toast('You have unfinished work. Save it or use Cancel Project before leaving this page.');
     return true;
   }
-  function markDirty(e){
-    const el=e.target;
-    if(!el||!el.matches||!el.matches('input,textarea,select'))return;
-    if(el.closest('#modalRoot')||el.closest('#projectDetailsPage'))dirty=true;
-  }
-  document.addEventListener('input',function(e){markDirty(e);armBrowserBackGuard();},true);
-  document.addEventListener('change',function(e){markDirty(e);armBrowserBackGuard();},true);
-  document.addEventListener('click',function(){setTimeout(armBrowserBackGuard,0);},true);
-  // Prevent accidental modal dismissal; only an explicit Cancel/Discard may abandon an edit.
-  document.addEventListener('click',function(event){
-    if(!dirty)return;
-    const modal=event.target&&event.target.closest?event.target.closest('#modalRoot .modal'):null;
-    if(!modal)return;
-    const closeButton=event.target.closest&&event.target.closest('#modalRoot button');
-    const label=String(closeButton&&closeButton.textContent||'').trim().toLowerCase();
-    const isBackdrop=event.target===modal;
-    const isCloseGlyph=!!closeButton&&(/^(✕|×|x)$/.test(label));
-    const isExplicitCancel=!!closeButton&&(/cancel|discard/.test(label));
-    if(isBackdrop||isCloseGlyph){
-      event.preventDefault();event.stopImmediatePropagation();
-      toast('Please save your changes or use Cancel to discard them before closing this form.');
-      return;
-    }
-    if(isExplicitCancel){
-      if(!confirm('Discard the unsaved changes in this form?')){
-        event.preventDefault();event.stopImmediatePropagation();
-      }
-    }
-  },true);
-  // A form disappearing means it was explicitly cancelled or successfully completed.
-  if(modalRoot&&window.MutationObserver){
-    const observer=new MutationObserver(function(){
-      if(!modalRoot.querySelector('form'))dirty=false;
-    });
-    observer.observe(modalRoot,{childList:true,subtree:true});
-  }
-  function guarded(name){
+  // Internal app navigation is blocked while the project or an edited form is unfinished.
+  function guardFunction(name){
     const base=window[name];
-    if(typeof base!=='function'||base.__tfWorkGuarded)return;
+    if(typeof base!=='function'||base.__tfWorkGuardV2)return;
     const wrapped=function(){
-      if(block())return;
+      if(blocked())return;
       return base.apply(this,arguments);
     };
-    wrapped.__tfWorkGuarded=true;
+    wrapped.__tfWorkGuardV2=true;
     window[name]=wrapped;
   }
-  ['navDashboard','navProjects','navCatalogue','navBookings','dashboardGo','showTab','loadProject'].forEach(guarded);
+  ['navDashboard','navProjects','navCatalogue','navBookings','dashboardGo','showTab','loadProject'].forEach(guardFunction);
 
-  // Continuing from project details to furniture selection is part of the same workflow.
   const continueBase=window.continueToCatalogue;
-  if(typeof continueBase==='function'&&!continueBase.__tfWorkGuarded){
-    const wrappedContinue=function(){
+  if(typeof continueBase==='function'&&!continueBase.__tfWorkGuardV2){
+    const wrapped=function(){
       allowNavigation=true;
       try{return continueBase.apply(this,arguments);}
-      finally{allowNavigation=false;}
+      finally{allowNavigation=false;setTimeout(pushGuard,0);}
     };
-    wrappedContinue.__tfWorkGuarded=true;
-    window.continueToCatalogue=wrappedContinue;
+    wrapped.__tfWorkGuardV2=true;
+    window.continueToCatalogue=wrapped;
   }
 
-  // A deliberate project clear/cancel releases the project-work lock only when it succeeds.
   const clearBase=window.clearProject;
-  if(typeof clearBase==='function'&&!clearBase.__tfWorkGuarded){
-    const wrappedClear=function(){
+  if(typeof clearBase==='function'&&!clearBase.__tfWorkGuardV2){
+    const wrapped=function(){
       const result=clearBase.apply(this,arguments);
-      setTimeout(function(){if(!projectWork())dirty=false;},0);
+      setTimeout(function(){if(!projectWork())dirty=false;pushGuard();},0);
       return result;
     };
-    wrappedClear.__tfWorkGuarded=true;
-    window.clearProject=wrappedClear;
+    wrapped.__tfWorkGuardV2=true;
+    window.clearProject=wrapped;
   }
 
-  // Trap browser Back while work is active. The browser's own leave warning covers refresh/close.
+  // The browser Back button must not move to an earlier app screen while work is active.
   window.addEventListener('popstate',function(event){
-    guardArmed=false;
     if(!activeWork()||allowNavigation)return;
     event.stopImmediatePropagation();
-    // Immediately put a fresh same-page entry back into history. This keeps
-    // the user on the current app page even after repeated Back-button presses.
-    try{
-      history.pushState({tfWorkGuard:true,at:Date.now()},'',location.href);
-      guardArmed=true;
-    }catch(e){}
-    toast('You have unfinished work. Save it or cancel it before leaving this page.');
+    pushGuard();
+    if(typeof toast==='function')toast('Your work is not saved yet. Please save it or cancel the project before going back.');
   },true);
   window.addEventListener('beforeunload',function(event){
     if(!activeWork())return;
@@ -1888,11 +1867,17 @@ renderProjects = function () {
     event.returnValue='';
   });
 
-  // Give project creation an explicit Cancel action; the heading's Back button uses the same safe path.
+  // A modal closing after its successful save/cancel releases its form-level dirty flag.
+  const modalRoot=document.getElementById('modalRoot');
+  if(modalRoot&&window.MutationObserver){
+    new MutationObserver(function(){
+      if(!modalRoot.querySelector('.modal')){dirty=false;setTimeout(pushGuard,0);}
+    }).observe(modalRoot,{childList:true,subtree:true});
+  }
+
   window.tfCancelNewProject=function(){
-    const ok=confirm('Cancel creating this project? All entered project details and furniture selections will be discarded.');
-    if(!ok)return;
-    ['pdName','pdLocation','pdCity','pdStand','pdHall','pdNotes','pdBuildStart','pdBuildEnd','pdShowStart','pdShowEnd','pdDismantleStart','pdDismantleEnd','pdDelivery','projectName','clientName','projectCode','startDate','endDate','projectSelect'].forEach(function(id){const el=document.getElementById(id);if(el)el.value='';});
+    if(!confirm('Cancel creating this project? All entered project details and furniture selections will be discarded.'))return;
+    ['pdName','pdLocation','pdCity','pdStand','pdHall','pdNotes','pdBuildStart','pdBuildEnd','pdShowStart','pdShowEnd','pdDismantleStart','pdDismantleEnd','pdDelivery','projectName','clientName','projectCode','startDate','endDate','projectSelect'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
     if(typeof selection!=='undefined')selection={};
     if(typeof editing!=='undefined')editing=null;
     if(typeof prototypeProjectDetails!=='undefined')prototypeProjectDetails=null;
@@ -1909,13 +1894,9 @@ renderProjects = function () {
     if(headingBack){headingBack.textContent='Cancel Project';headingBack.setAttribute('onclick','tfCancelNewProject()');}
     const actions=detailsPage.querySelector('.project-form-actions');
     if(actions&&!actions.querySelector('#tfCancelNewProject')){
-      const cancel=document.createElement('button');
-      cancel.type='button';cancel.id='tfCancelNewProject';cancel.className='danger';
-      cancel.textContent='Cancel Project';cancel.setAttribute('onclick','tfCancelNewProject()');
-      const continueButton=actions.querySelector('button');
-      if(continueButton)actions.insertBefore(cancel,continueButton);else actions.appendChild(cancel);
+      const cancel=document.createElement('button');cancel.type='button';cancel.id='tfCancelNewProject';cancel.className='danger';cancel.textContent='Cancel Project';cancel.setAttribute('onclick','tfCancelNewProject()');
+      const next=actions.querySelector('button');if(next)actions.insertBefore(cancel,next);else actions.appendChild(cancel);
     }
   }
-  // Arm only when work begins, not merely when the app loads.
-  armBrowserBackGuard();
+  pushGuard();
 })();
