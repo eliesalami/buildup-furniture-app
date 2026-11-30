@@ -45,7 +45,7 @@ function tfUniqueProjects(list){const hasActive=id=>bookings.some(b=>b.project_i
  const reserved=await sb.rpc('reserve_project_delivery_list_version',{p_project_id:projectId,p_snapshot:snapshot});if(reserved.error)throw reserved.error;
  const version=Array.isArray(reserved.data)?reserved.data[0]:reserved.data;if(!version||!version.version_id||!version.delivery_list_reference)throw new Error('The delivery list reference could not be generated.');
  snapshot.project.project_reference=version.project_reference;snapshot.delivery_list_reference=version.delivery_list_reference;snapshot.version_number=version.version_number;snapshot.exported_by=user?.id||null;
- const exportProject={...p,location:exportLocation,requested_by:requestedBy,delivery_reference:version.project_reference,delivery_list_reference:version.delivery_list_reference};
+ const exportProject={...p,location:exportLocation,requested_by:requestedBy,project_reference:version.project_reference,delivery_reference:version.project_reference,delivery_list_reference:version.delivery_list_reference};
  const buffer=await window.tfBuildDeliveryOrder({JSZip:window.JSZip,project:exportProject,requestedBy,lines:lns,items,cats,photos,photoPaths,templateB64:PROJECT_DELIVERY_TEMPLATE_B64});
  const saved=await sb.rpc('complete_project_delivery_list_version',{p_version_id:version.version_id,p_snapshot:snapshot});if(saved.error)throw saved.error;return buffer;
 };})();`;
