@@ -110,7 +110,17 @@
   return String(v||'').trim();
  };
  const bookingsFor=p=>(bookings||[]).filter(b=>b.project_id===p.id);
- const isDone=p=>['completed','complete','done','archived','cancelled'].includes(String(p&&p.status||'').toLowerCase());
+ // Match the exact completion rule used by the Project List. A booking that
+ // has been fully returned (or has passed its return date) belongs under Done,
+ // not in the default active calendar.
+ const isDone=p=>{
+  if(!p)return true;
+  if(String(p.status||'').toLowerCase()==='cancelled')return true;
+  if(typeof window.tfProjectDone==='function'){
+   try{return !!window.tfProjectDone(p);}catch(e){console.warn('Project completion check failed:',e);}
+  }
+  return ['completed','complete','done','archived'].includes(String(p.status||'').toLowerCase());
+ };
  const phaseClass=k=>k;
  const buildEvents=p=>{
   const d=getDetails(p),out=[];
@@ -152,7 +162,9 @@
  };
  const filteredProjects=()=>{
   const projectMode=$cal('tfcal-project-status').value,city=$cal('tfcal-city').value,bookingMode=$cal('tfcal-booking-status').value,pm=$cal('tfcal-pm').value;
-  return (projects||[]).filter(p=>{
+  // Use the same project records and active/done classification as the Project List.
+  const source=(projects||[]).filter(p=>p&&p.status!=='cancelled');
+  return source.filter(p=>{
    const done=isDone(p),bs=bookingsFor(p);
    if(projectMode==='active'&&done)return false;
    if(projectMode==='completed'&&!done)return false;
