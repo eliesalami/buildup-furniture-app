@@ -1774,13 +1774,19 @@ renderProjects = function () {
   window.__tfGlobalWorkGuardV2=true;
   let dirty=false,allowNavigation=false,pushingGuard=false,guardArmed=false;
   const nativePushState=history.pushState.bind(history);
+  function isVisible(el){
+    if(!el||el.closest('.hidden'))return false;
+    const style=getComputedStyle(el);
+    return style.display!=='none'&&style.visibility!=='hidden'&&el.getClientRects().length>0;
+  }
   function projectWork(){
-    const ids=['pdName','pdLocation','pdCity','pdStand','pdHall','pdNotes','pdBuildStart','pdBuildEnd','pdShowStart','pdShowEnd','pdDismantleStart','pdDismantleEnd','pdDelivery','projectName','clientName','projectCode'];
-    const entered=ids.some(id=>{const el=document.getElementById(id);return !!(el&&String(el.value||'').trim());});
-    // Opening the new-project page starts a work session, even before the first field is filled.
-    // This closes the gap where Back was unguarded on a blank project form.
+    const ids=['pdName','pdLocation','pdCity','pdStand','pdHall','pdNotes','pdBuildStart','pdBuildEnd','pdShowStart','pdShowEnd','pdDismantleStart','pdDismantleEnd','pdDelivery'];
+    // Only inspect project-detail inputs while that page is actually visible.
+    // Hidden values can remain in the DOM after a successful save and must not
+    // keep the navigation guard armed.
     const detailsPage=document.getElementById('projectDetailsPage');
-    const projectPageOpen=!!(detailsPage&&!detailsPage.classList.contains('hidden'));
+    const projectPageOpen=!!(detailsPage&&!detailsPage.classList.contains('hidden')&&isVisible(detailsPage));
+    const entered=projectPageOpen&&ids.some(id=>{const el=document.getElementById(id);return !!(el&&String(el.value||'').trim());});
     return projectPageOpen || entered ||
       (typeof selection!=='undefined'&&Object.keys(selection||{}).length>0) ||
       (typeof editing!=='undefined'&&!!editing) ||
@@ -1788,14 +1794,19 @@ renderProjects = function () {
   }
   function activeWork(){
     const details=document.getElementById('projectDetailsPage');
-    const detailsVisible=!!(details&&!details.classList.contains('hidden')&&getComputedStyle(details).display!=='none'&&getComputedStyle(details).visibility!=='hidden');
+    const detailsVisible=isVisible(details);
     const modal=document.querySelector('#modalRoot .modal');
-    const modalVisible=!!(modal&&getComputedStyle(modal).display!=='none'&&getComputedStyle(modal).visibility!=='hidden');
+    const modalVisible=isVisible(modal);
+    const modalHasEditableFields=!!(modalVisible&&Array.from(modal.querySelectorAll('input,textarea,select'))
+      .some(el=>!ignoreField(el)&&!el.disabled));
     const selectionActive=typeof selection!=='undefined'&&Object.keys(selection||{}).length>0;
     const editingActive=typeof editing!=='undefined'&&!!editing;
     const projectInputs=Array.from(document.querySelectorAll('#catalogView input,#catalogView select,#projectDetailsPage input,#projectDetailsPage select,#projectDetailsPage textarea'))
-      .some(el=>!ignoreField(el)&&String(el.value||'').trim()!=='');
-    return dirty||detailsVisible||modalVisible||selectionActive||editingActive||projectInputs||projectWork();
+      .some(el=>isVisible(el)&&!ignoreField(el)&&String(el.value||'').trim()!=='');
+    // A dirty flag only matters while its editable form is still on screen.
+    // Read-only information modals and stale hidden form values are not unfinished work.
+    return detailsVisible||modalHasEditableFields||selectionActive||editingActive||projectInputs||
+      (dirty&&(detailsVisible||modalHasEditableFields||projectInputs))||projectWork();
   }
   function pushGuard(){
     if(allowNavigation||pushingGuard)return;
