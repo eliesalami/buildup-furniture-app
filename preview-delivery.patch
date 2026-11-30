@@ -70,10 +70,10 @@ index 858833f..9f73979 100644
        var name = String(groups[gi][0]).toUpperCase(), entries = groups[gi][1];
        body.push(row(r, 18, str('A' + r, 8, name) + fill('BCDEFG', r, 9)));
 diff --git a/index.html b/index.html
-index 30c1261..919a203 100644
+index 30c1261..c3eb6e5 100644
 --- a/index.html
 +++ b/index.html
-@@ -25,7 +25,35 @@ function tfProjectDone(p){return false}
+@@ -25,7 +25,40 @@ function tfProjectDone(p){return false}
  function tfKey(s){return String(s||'').trim().toLowerCase().split(' ').filter(Boolean).join(' ')}
  function tfUniqueProjects(list){const hasActive=id=>bookings.some(b=>b.project_id===id&&!['cancelled','returned'].includes(b.status));const best=new Map();for(const x of list){const k=tfKey(x.project_name);if(!k)continue;const cur=best.get(k);if(!cur){best.set(k,x);continue}const a=hasActive(x.id),c=hasActive(cur.id);if((a&&!c)||(a===c&&String(x.created_at||'')>String(cur.created_at||'')))best.set(k,x)}return Array.from(best.values())}
  (function(){function check(){const hint=$('dupHint'),name=tfKey($('projectName').value),sel=$('projectSelect').value;const cur=projects.find(x=>x.id===sel);const dup=name&&!(cur&&tfKey(cur.project_name)===name)?tfUniqueProjects(projects.filter(x=>!tfProjectDone(x))).find(x=>tfKey(x.project_name)===name):null;if(!dup){hint.style.display='none';hint.textContent='';return}hint.innerHTML='This project already exists. <button type="button" id="openDup" style="padding:2px 10px">Open it to adjust</button>';hint.style.display='block';$('openDup').onclick=()=>{loadProject(dup.id);setTimeout(check,0)}}const later=()=>setTimeout(check,0);$('projectName').addEventListener('input',check);$('projectSelect').addEventListener('change',later);$('clear').addEventListener('click',later)})();
@@ -95,13 +95,18 @@ index 30c1261..919a203 100644
 +    let requestedBy='';
 +    try{const q=await sb.from('profiles').select('full_name').eq('id',p.created_by).maybeSingle();requestedBy=q&&q.data&&q.data.full_name||'';}catch(e){console.warn('Could not retrieve the project manager profile for the export.',e)}
 +    if(!requestedBy&&p.created_by===user?.id){const m=user.user_metadata||{};requestedBy=m.full_name||m.name||m.display_name||user.email||'';}
-+    const reserved=await sb.rpc('reserve_project_delivery_list_version',{p_project_id:projectId});
++    const exportLocation=location||p.location||'';
++    const snapshot={project:{id:p.id,name:p.project_name,client_name:p.client_name,location:exportLocation,project_details:d,project_reference:p.delivery_reference||null},requested_by:requestedBy,items:lns.map(line=>{const item=items.find(x=>x.id===line.furniture_id)||{};const category=cats.find(x=>x.id===item.category_id)||{};return {item_code:line.item_code||item.item_code||'',description:line.description||item.description||item.name||'',quantity:Number(line.quantity||0),unit:item.unit||'NOS.',category:category.name||'OTHER ITEMS'};})};
++    const reserved=await sb.rpc('reserve_project_delivery_list_version',{p_project_id:projectId,p_snapshot:snapshot});
 +    if(reserved.error)throw reserved.error;
 +    const version=Array.isArray(reserved.data)?reserved.data[0]:reserved.data;
 +    if(!version||!version.version_id||!version.delivery_list_reference)throw new Error('The delivery list reference could not be generated.');
-+    const exportProject={...p,location:location||p.location||'',requested_by:requestedBy,delivery_reference:version.project_reference,delivery_list_reference:version.delivery_list_reference};
-+    const buffer=await window.tfBuildDeliveryOrder({JSZip:window.JSZip,project:exportProject,lines:lns,items,cats,photos,photoPaths,templateB64:PROJECT_DELIVERY_TEMPLATE_B64});
-+    const snapshot={project:{id:p.id,name:p.project_name,client_name:p.client_name,location:exportProject.location,project_details:d,project_reference:version.project_reference},delivery_list_reference:version.delivery_list_reference,version_number:version.version_number,exported_by:user?.id||null,requested_by:requestedBy,items:lns.map(line=>{const item=items.find(x=>x.id===line.furniture_id)||{};const category=cats.find(x=>x.id===item.category_id)||{};return {booking_id:line.booking_id||null,furniture_id:line.furniture_id,item_code:line.item_code||item.item_code||'',description:line.description||item.description||item.name||'',quantity:Number(line.quantity||0),unit:item.unit||'NOS.',category:category.name||'OTHER ITEMS'};})};
++    snapshot.project.project_reference=version.project_reference;
++    snapshot.delivery_list_reference=version.delivery_list_reference;
++    snapshot.version_number=version.version_number;
++    snapshot.exported_by=user?.id||null;
++    const exportProject={...p,location:exportLocation,requested_by:requestedBy,delivery_reference:version.project_reference,delivery_list_reference:version.delivery_list_reference};
++    const buffer=await window.tfBuildDeliveryOrder({JSZip:window.JSZip,project:exportProject,requestedBy,lines:lns,items,cats,photos,photoPaths,templateB64:PROJECT_DELIVERY_TEMPLATE_B64});
 +    const saved=await sb.rpc('complete_project_delivery_list_version',{p_version_id:version.version_id,p_snapshot:snapshot});
 +    if(saved.error)throw saved.error;
 +    return buffer;
@@ -190,3 +195,73 @@ index 0000000..33d0f6a
 +  update public.projects set delivery_reference='BU-' || v_year::text || '-D-' || v_number::text where id=r.id;
 + end loop;
 +end; $$;
+diff --git a/supabase/migrations/202611300002_deduplicate_delivery_list_versions.sql b/supabase/migrations/202611300002_deduplicate_delivery_list_versions.sql
+new file mode 100644
+index 0000000..b1f0df1
+--- /dev/null
++++ b/supabase/migrations/202611300002_deduplicate_delivery_list_versions.sql
+@@ -0,0 +1,64 @@
++alter table public.project_delivery_list_versions
++  add column if not exists content_hash text;
++
++drop function if exists public.reserve_project_delivery_list_version(uuid);
++
++create or replace function public.reserve_project_delivery_list_version(
++  p_project_id uuid,
++  p_snapshot jsonb
++)
++returns table(version_id uuid, project_reference text, delivery_list_reference text, version_number integer)
++language plpgsql security definer set search_path = public, pg_temp
++as $$
++declare
++  v_project public.projects%rowtype;
++  v_year integer;
++  v_number integer;
++  v_version integer;
++  v_project_ref text;
++  v_version_id uuid;
++  v_latest public.project_delivery_list_versions%rowtype;
++  v_snapshot jsonb;
++  v_content_hash text;
++begin
++  if auth.uid() is null then raise exception 'Authentication required'; end if;
++  select * into v_project from public.projects where id = p_project_id for update;
++  if not found then raise exception 'Project not found'; end if;
++  if not (public.current_user_role() = any (array['owner','manager']) or v_project.created_by = auth.uid()) then
++    raise exception 'You are not allowed to export this project';
++  end if;
++
++  v_year := extract(year from coalesce(v_project.created_at, now()))::integer;
++  v_project_ref := v_project.delivery_reference;
++  if v_project_ref is null or btrim(v_project_ref) = '' then
++    insert into public.project_reference_counters(reference_year,last_number) values (v_year,1001)
++    on conflict (reference_year) do update set last_number = public.project_reference_counters.last_number + 1
++    returning last_number into v_number;
++    v_project_ref := 'BU-' || v_year::text || '-D-' || v_number::text;
++    update public.projects set delivery_reference = v_project_ref where id = p_project_id;
++  end if;
++
++  v_snapshot := jsonb_set(coalesce(p_snapshot, '{}'::jsonb), '{project,project_reference}', to_jsonb(v_project_ref), true);
++  v_content_hash := md5((v_snapshot - 'delivery_list_reference' - 'version_number' - 'exported_by')::text);
++
++  select * into v_latest from public.project_delivery_list_versions v
++  where v.project_id = p_project_id order by v.version_number desc limit 1;
++  if found and v_latest.content_hash = v_content_hash and v_latest.status in ('reserved','exported') then
++    return query select v_latest.id, v_latest.project_reference, v_latest.delivery_list_reference, v_latest.version_number;
++    return;
++  end if;
++
++  select coalesce(max(v.version_number),0)+1 into v_version
++  from public.project_delivery_list_versions v where v.project_id = p_project_id;
++  v_version_id := gen_random_uuid();
++  insert into public.project_delivery_list_versions(
++    id,project_id,project_reference,version_number,delivery_list_reference,created_by,status,snapshot,content_hash
++  ) values (
++    v_version_id,p_project_id,v_project_ref,v_version,
++    v_project_ref || '-L' || lpad(v_version::text,3,'0'),auth.uid(),'reserved',v_snapshot,v_content_hash
++  );
++  return query select v_version_id,v_project_ref,v_project_ref || '-L' || lpad(v_version::text,3,'0'),v_version;
++end;
++$$;
++
++grant execute on function public.reserve_project_delivery_list_version(uuid,jsonb) to authenticated;
