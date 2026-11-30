@@ -196,7 +196,7 @@ function downloadBlob(blob,name){const u=URL.createObjectURL(blob),a=document.cr
 async function exportCatalogue(){
  try{
   if(!['owner','manager','project_manager'].includes(role))throw new Error('You do not have permission to export the catalogue.');
-  $('notice').textContent='Preparing a fresh catalogue export…';
+  $('notice').textContent='Preparing a fresh catalogue export…';toast('Catalogue export started. With photos this can take several minutes; keep this page open.');
   const [allItems,allCats,allImages]=await Promise.all([
    rows(sb.from('furniture_items').select('*').eq('active',true).order('item_code')),
    rows(sb.from('categories').select('id,name').order('name')),
@@ -231,8 +231,8 @@ async function exportCatalogue(){
     const path=imageByItem[it.id];if(path)rowsForPhotos.push({it,row,path});
     done++;if(done%100===0)$('notice').textContent='Preparing catalogue export: '+done.toLocaleString()+' / '+total.toLocaleString()+' items…';
    }
-   for(let i=0;i<rowsForPhotos.length;i+=4){
-    const batch=rowsForPhotos.slice(i,i+4);
+   for(let i=0;i<rowsForPhotos.length;i+=12){
+    const batch=rowsForPhotos.slice(i,i+12);$('notice').textContent='Adding photos to "'+unique+'": '+Math.min(i+12,rowsForPhotos.length)+' / '+rowsForPhotos.length+' (whole catalogue: '+done.toLocaleString()+' / '+total.toLocaleString()+' items)…';
     await Promise.all(batch.map(async x=>{
      try{
       const {data:blob,error}=await sb.storage.from('furniture-images').download(x.path);if(error)throw error;
