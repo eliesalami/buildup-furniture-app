@@ -1786,7 +1786,6 @@ renderProjects = function () {
     const entered=projectPageOpen&&ids.some(id=>{const el=document.getElementById(id);return !!(el&&String(el.value||'').trim());});
     return projectPageOpen || entered ||
       (typeof selection!=='undefined'&&Object.keys(selection||{}).length>0) ||
-      (typeof editing!=='undefined'&&!!editing) ||
       (typeof prototypeProjectDetails!=='undefined'&&!!(prototypeProjectDetails&&String(prototypeProjectDetails.name||'').trim()));
   }
   function activeWork(){
@@ -1797,14 +1796,13 @@ renderProjects = function () {
     const modalHasEditableFields=!!(modalVisible&&Array.from(modal.querySelectorAll('input,textarea,select'))
       .some(el=>!ignoreField(el)&&!el.disabled));
     const selectionActive=typeof selection!=='undefined'&&Object.keys(selection||{}).length>0;
-    const editingActive=typeof editing!=='undefined'&&!!editing;
     // Catalogue search, category and display controls are browsing tools, not unsaved project work.
     // Only values in the project-details form can arm this form-level guard.
     const projectInputs=Array.from(document.querySelectorAll('#projectDetailsPage input,#projectDetailsPage select,#projectDetailsPage textarea'))
       .some(el=>isVisible(el)&&!ignoreField(el)&&String(el.value||'').trim()!=='');
     // A dirty flag only matters while its editable form is still on screen.
     // Read-only information modals and stale hidden form values are not unfinished work.
-    return detailsVisible||modalHasEditableFields||selectionActive||editingActive||projectInputs||
+    return detailsVisible||modalHasEditableFields||selectionActive||projectInputs||
       (dirty&&(detailsVisible||modalHasEditableFields||projectInputs))||projectWork();
   }
   function pushGuard(){
