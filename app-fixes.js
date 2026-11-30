@@ -1700,3 +1700,69 @@ renderProjects = function () {
   loadPendingDraft();
   setTimeout(()=>tfUpdateDeliveryReferenceDisplay($('projectSelect')?.value||''),0);
 })();
+
+
+/* ===== Project date fields: DD/MM/YYYY manual entry + native calendar ===== */
+(function(){
+  const dateIds=['pdBuildStart','pdBuildEnd','pdShowStart','pdShowEnd','pdDismantleStart','pdDismantleEnd','pdDelivery'];
+  const style=document.createElement('style');
+  style.id='tf-project-date-entry-style';
+  style.textContent='.tf-date-field{display:block;min-width:0}.tf-date-control{display:flex;align-items:center;gap:6px;position:relative;margin-top:5px}.tf-date-control>input[type=text]{width:100%;min-width:0;box-sizing:border-box;padding:10px 12px;border:1px solid var(--l,#454545);border-radius:8px;background:var(--c,#202020);color:var(--t,#fff);font:inherit}.tf-date-control>input[type=text]:focus{outline:2px solid #F15A24;outline-offset:1px}.tf-date-control>input[type=text].tf-date-invalid{border-color:#e05252}.tf-date-calendar{flex:0 0 42px;height:40px;border:1px solid var(--l,#454545);border-radius:8px;background:var(--c,#202020);color:var(--t,#fff);font-size:20px;cursor:pointer}.tf-date-calendar:hover{border-color:#F15A24;color:#F15A24}.tf-native-date-picker{position:absolute!important;right:45px!important;top:0!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important}';
+  document.head.appendChild(style);
+  function parse(text){
+    const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(text||'').trim());
+    if(!m)return null;
+    const day=Number(m[1]),month=Number(m[2]),year=Number(m[3]);
+    const d=new Date(year,month-1,day);
+    if(d.getFullYear()!==year||d.getMonth()!==month-1||d.getDate()!==day)return null;
+    return year+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');
+  }
+  function display(iso){
+    const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso||''));
+    return m?m[3]+'/'+m[2]+'/'+m[1]:'';
+  }
+  function bind(id){
+    const hidden=document.getElementById(id),visible=document.getElementById(id+'Text');
+    if(!hidden||!visible||visible.dataset.tfDateBound)return;
+    visible.dataset.tfDateBound='1';
+    visible.addEventListener('focus',()=>{if(!visible.value&&hidden.value)visible.value=display(hidden.value);});
+    visible.addEventListener('input',()=>{
+      const value=visible.value.trim(),iso=parse(value);
+      visible.classList.remove('tf-date-invalid');
+      if(!value)hidden.value='';
+      else if(iso)hidden.value=iso;
+    });
+    visible.addEventListener('blur',()=>{
+      const value=visible.value.trim();
+      if(!value){hidden.value='';visible.classList.remove('tf-date-invalid');return;}
+      const iso=parse(value);
+      if(!iso){visible.classList.add('tf-date-invalid');toast('Enter a valid date in DD/MM/YYYY format.');return;}
+      hidden.value=iso;visible.value=display(iso);visible.classList.remove('tf-date-invalid');
+      hidden.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+    hidden.addEventListener('change',()=>{visible.value=display(hidden.value);visible.classList.remove('tf-date-invalid');});
+    if(hidden.value)visible.value=display(hidden.value);
+  }
+  dateIds.forEach(bind);
+  window.tfOpenProjectDatePicker=function(id){
+    const input=document.getElementById(id);
+    if(!input)return;
+    try{if(typeof input.showPicker==='function')input.showPicker();else{input.focus();input.click();}}
+    catch(e){input.focus();input.click();}
+  };
+  const baseContinue=window.continueToCatalogue;
+  if(typeof baseContinue==='function')window.continueToCatalogue=function(){
+    let invalid=false;
+    dateIds.forEach(id=>{
+      const v=document.getElementById(id+'Text'),h=document.getElementById(id);
+      if(!v||!h)return;
+      const raw=v.value.trim();
+      if(!raw){h.value='';v.classList.remove('tf-date-invalid');return;}
+      const iso=parse(raw);
+      if(!iso){v.classList.add('tf-date-invalid');invalid=true;}
+      else{h.value=iso;v.value=display(iso);v.classList.remove('tf-date-invalid');}
+    });
+    if(invalid){toast('Please correct the highlighted dates. Use DD/MM/YYYY.');return;}
+    return baseContinue.apply(this,arguments);
+  };
+})();
