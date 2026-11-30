@@ -195,7 +195,7 @@ async function photoData(url){const res=await fetch(url);if(!res.ok)throw new Er
 function downloadBlob(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
 async function exportCatalogue(){
  try{
-  if(role!=='owner'&&role!=='project_manager')throw new Error('You do not have permission to export the catalogue.');
+  if(!['owner','manager','project_manager'].includes(role))throw new Error('You do not have permission to export the catalogue.');
   $('notice').textContent='Preparing a fresh catalogue export…';
   const [allItems,allCats,allImages]=await Promise.all([
    rows(sb.from('furniture_items').select('*').eq('active',true).order('item_code')),
