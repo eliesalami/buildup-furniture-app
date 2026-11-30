@@ -1620,15 +1620,22 @@ renderProjects = function () {
     originalClear.apply(this,arguments);
     if(hadWork&&!hasWork())clearDraft();else saveDraft();
   };
+  async function tfConfirmCurrentDeliveryList(projectId,projectName){
+    if(!projectId){const q=await sb.from('projects').select('*').eq('project_name',projectName).eq('created_by',user.id).order('created_at',{ascending:false}).limit(1).maybeSingle();if(q.error)throw q.error;projectId=q.data?.id||'';}
+    if(!projectId)throw new Error('Confirmed project not found.');
+    let p=projects.find(x=>x.id===projectId);if(!p){const q=await sb.from('projects').select('*').eq('id',projectId).single();if(q.error)throw q.error;p=q.data;}
+    const lines=bookings.filter(b=>b.project_id===projectId&&b.status!=='cancelled').flatMap(b=>bl(b.id));if(!lines.length)throw new Error('No active furniture lines found.');
+    const d=p.project_details||{},fmt=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(v||''));return m?new Date(+m[1],+m[2]-1,+m[3]).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}):(v||'TBC')},period=(l,a,b)=>a||b?l+': '+fmt(a)+' to '+fmt(b):'';
+    const loc=[d.city,d.location,period('BUILD-UP',d.build_up_start||d.buildStart,d.build_up_end||d.buildEnd),period('SHOW',d.show_start||d.showStart,d.show_end||d.showEnd)].filter(x=>String(x||'').trim()).join(' - ');
+    let req='';if(p.created_by){const q=await sb.from('profiles').select('full_name').eq('id',p.created_by).maybeSingle();if(q.error)throw q.error;req=q.data?.full_name||'';}if(!req&&p.created_by===user?.id){const m=user.user_metadata||{};req=m.full_name||m.name||m.display_name||user.email||'';}
+    const snapshot={project:{id:p.id,name:p.project_name,client_name:p.client_name,location:loc||p.location||'',project_details:d,project_reference:p.delivery_reference||null},requested_by:req,items:lines.map(line=>{const it=items.find(x=>x.id===line.furniture_id)||{},cat=cats.find(x=>x.id===it.category_id)||{};return {item_code:line.item_code||it.item_code||'',description:line.description||it.description||it.name||'',quantity:Number(line.quantity||0),unit:it.unit||'NOS.',category:cat.name||'OTHER ITEMS'};})};
+    const r=await sb.rpc('reserve_project_delivery_list_version',{p_project_id:projectId,p_snapshot:snapshot});if(r.error)throw r.error;const v=Array.isArray(r.data)?r.data[0]:r.data;if(!v?.delivery_list_reference)throw new Error('Delivery list reference was not generated.');
+    projects=projects.map(x=>x.id===projectId?{...x,delivery_reference:v.project_reference}:x);toast('Delivery list confirmed: '+v.delivery_list_reference);
+  }
   const originalBookingSave=saveBooking;
   saveBooking=async function(){
-    const had=Object.keys(selection||{}).length>0;
-    try{
-      const result=await originalBookingSave.apply(this,arguments);
-      if(had&&Object.keys(selection||{}).length===0)clearDraft();
-      else saveDraft();
-      return result;
-    }catch(e){saveDraft();throw e;}
+    const had=Object.keys(selection||{}).length>0,pid=$('projectSelect')?.value||'',pname=String($('projectName')?.value||'').trim();
+    try{const result=await originalBookingSave.apply(this,arguments);if(had&&Object.keys(selection||{}).length===0){clearDraft();try{await tfConfirmCurrentDeliveryList(pid,pname);}catch(e){console.error('Delivery list reference update failed:',e);toast('Booking saved, but delivery list reference failed: '+(e.message||String(e)));}}else saveDraft();return result;}catch(e){saveDraft();throw e;}
   };
   window.addEventListener('beforeunload',function(e){
     if(hasWork()){
