@@ -1786,7 +1786,17 @@ renderProjects = function () {
       (typeof editing!=='undefined'&&!!editing) ||
       (typeof prototypeProjectDetails!=='undefined'&&!!(prototypeProjectDetails&&String(prototypeProjectDetails.name||'').trim()));
   }
-  function activeWork(){return dirty||projectWork();}
+  function activeWork(){
+    const details=document.getElementById('projectDetailsPage');
+    const detailsVisible=!!(details&&!details.classList.contains('hidden')&&getComputedStyle(details).display!=='none'&&getComputedStyle(details).visibility!=='hidden');
+    const modal=document.querySelector('#modalRoot .modal');
+    const modalVisible=!!(modal&&getComputedStyle(modal).display!=='none'&&getComputedStyle(modal).visibility!=='hidden');
+    const selectionActive=typeof selection!=='undefined'&&Object.keys(selection||{}).length>0;
+    const editingActive=typeof editing!=='undefined'&&!!editing;
+    const projectInputs=Array.from(document.querySelectorAll('#catalogView input,#catalogView select,#projectDetailsPage input,#projectDetailsPage select,#projectDetailsPage textarea'))
+      .some(el=>!ignoreField(el)&&String(el.value||'').trim()!=='');
+    return dirty||detailsVisible||modalVisible||selectionActive||editingActive||projectInputs||projectWork();
+  }
   function pushGuard(){
     if(allowNavigation||pushingGuard||!activeWork())return;
     try{
@@ -1859,11 +1869,21 @@ renderProjects = function () {
   }
 
   // The browser Back button must not move to an earlier app screen while work is active.
+  // Observe page/modal visibility so protection is armed at the instant a workflow opens.
+  const pageObserver=new MutationObserver(function(){
+    if(activeWork())pushGuard();
+  });
+  pageObserver.observe(document.documentElement,{attributes:true,attributeFilter:['class','style'],childList:true,subtree:true});
+  document.addEventListener('focusin',function(){if(activeWork())pushGuard();},true);
   window.addEventListener('popstate',function(event){
     if(!activeWork()||allowNavigation)return;
     event.stopImmediatePropagation();
-    pushGuard();
-    if(typeof toast==='function')toast('Your work is not saved yet. Please save it or cancel the project before going back.');
+    event.stopPropagation();
+    // Reinsert the sentinel synchronously while the Back navigation is being handled.
+    try{pushingGuard=true;nativePushState({tfWorkGuardV2:true,nonce:Date.now()},'',location.href);}
+    catch(e){}finally{pushingGuard=false;}
+    guardArmed=true;
+    if(typeof toast==='function')toast('Your work is not saved yet. Save it or cancel the project before going back.');
   },true);
   window.addEventListener('beforeunload',function(event){
     if(!activeWork())return;
