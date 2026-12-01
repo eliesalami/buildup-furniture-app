@@ -1632,10 +1632,16 @@ renderProjects = function () {
   };
   function tfUpdateDeliveryReferenceDisplay(projectId){
     const select=$('projectSelect');if(!select)return;
-    let box=$('tfDeliveryReferenceDisplay');
-    if(!box){box=document.createElement('div');box.id='tfDeliveryReferenceDisplay';box.style.cssText='margin-top:8px;padding:9px 11px;border:1px solid #3a4146;border-radius:8px;background:#15191b;color:#d8dee2;font-size:12px;line-height:1.7';select.insertAdjacentElement('afterend',box);}
+    const old=$('tfDeliveryReferenceDisplay');if(old)old.remove();
+    const nameInput=$('projectName');
+    const label=nameInput&&nameInput.parentElement?nameInput.parentElement.querySelector('label'):null;
+    if(!label)return;
+    let badge=$('tfDeliveryRefBadge');
+    if(!badge){badge=document.createElement('span');badge.id='tfDeliveryRefBadge';badge.style.cssText='margin-left:10px;padding:2px 8px;border:1px solid #3a4146;border-radius:6px;background:#15191b;color:#d8dee2;font-size:11px;font-weight:700;letter-spacing:.3px;white-space:nowrap';}
+    if(badge.parentElement!==label)label.appendChild(badge);
     const p=projects.find(x=>x.id===(projectId||select.value));
-    box.innerHTML=p?'<div><strong>PROJECT REF:</strong> '+(p.delivery_reference||'Not assigned yet')+'</div><div><strong>CURRENT DELIVERY LIST:</strong> '+(p.latest_delivery_list_reference||'Not confirmed yet')+'</div>':'<div>Select an existing project to view its references.</div>';
+    const ref=p?(p.latest_delivery_list_reference||p.delivery_reference||''):'';
+    badge.textContent=ref;badge.style.display=ref?'inline-block':'none';
   }
   function tfAppendProjectReferences(cell,p){
     if(!cell||!p)return;
