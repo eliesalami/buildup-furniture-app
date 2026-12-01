@@ -1401,7 +1401,7 @@ renderProjects = function () {
     const count=Object.values(selection||{}).reduce((sum,item)=>sum+num(item.qty),0);
     button.textContent=count>0?'Review Selection ('+count+')':'My Selection (0)';
     button.setAttribute('aria-label',count>0?'Review '+count+' selected furniture units':'Open My Selection');
-    button.style.display=onCatalog?'inline-flex':'none';
+    button.style.display=(active&&onCatalog)?'inline-flex':'none';
   }
   const wrap=function(name){
     const original=window[name];
