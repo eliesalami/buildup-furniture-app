@@ -1935,3 +1935,5 @@ renderProjects = function () {
   }
   pushGuard();
 })();
+/* ===== no flash of the old dashboard ===== */
+(function(){var root=document.documentElement;function mark(){root.classList.add('tf-dash-ready')}var st=document.createElement('style');st.id='tf-dash-guard';st.textContent='html:not(.tf-dash-ready) #dashboardView{visibility:hidden}';document.head.appendChild(st);if(typeof renderDashboard==='function'){var prev=renderDashboard;renderDashboard=function(){try{return prev.apply(this,arguments)}finally{mark()}};}else{mark()}setTimeout(mark,8000);})();
