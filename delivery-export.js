@@ -90,8 +90,8 @@
     var sdStart = sheet.indexOf('<sheetData>') + 11, sdEnd = sheet.indexOf('</sheetData>');
     var rows = splitRows(sheet.slice(sdStart, sdEnd));
     var header = rows.filter(function (r) { return r.r <= 8; }).map(function (r) { return r.xml; });
-    header = header.map(function (x) { if (x.indexOf('<row r=' + Q + '7' + Q) === 0) return row(7, 18, str('A7', 10, 'PROJECT REF.') + fill('B', 7, 15) + str('C7', 16, projectReference) + fill('DEFG', 7, 18)); if (x.indexOf('<row r=' + Q + '8' + Q) === 0) return row(8, 18, str('A8', 10, 'DELIVERY LIST REF.') + fill('B', 8, 15) + str('C8', 16, deliveryListReference) + fill('DEFG', 8, 18)); return x; });
-    if (!header.some(function (x) { return /^<row r=["']8["']/.test(x); })) header.push(row(8, 18, str('A8', 10, 'DELIVERY LIST REF.') + fill('B', 8, 15) + str('C8', 16, deliveryListReference) + fill('DEFG', 8, 18)));
+    header = header.map(function (x) { if (x.indexOf('<row r=' + Q + '7' + Q) === 0) return row(7, 18, str('A7', 10, 'PROJECT REF.') + fill('B', 7, 15) + str('C7', 16, deliveryListReference || projectReference) + fill('DEFG', 7, 18)); if (x.indexOf('<row r=' + Q + '8' + Q) === 0) return row(8, 6, ''); return x; });
+    if (!header.some(function (x) { return /^<row r=["']8["']/.test(x); })) header.push(row(8, 6, ''));
 
     // ---- header fields (rows 3-6)
     var d6 = toSerialOrText(p.start_date);
