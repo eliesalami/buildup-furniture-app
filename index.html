@@ -50,7 +50,7 @@ function tfUniqueProjects(list){const hasActive=id=>bookings.some(b=>b.project_i
  const saved=await sb.rpc('complete_project_delivery_list_version',{p_version_id:version.version_id,p_snapshot:snapshot});if(saved.error)throw saved.error;return buffer;
 };})();`;
   const listOld=`$('projectSelect').innerHTML='<option value="">+ New project</option>'+p.map(x=>'<option value="'+x.id+'">'+esc(x.project_name)+'</option>').join('');`;
-  const listNew=`$('projectSelect').innerHTML='<option value="">Select existing project</option>'+tfUniqueProjects(projects.filter(x=>!tfProjectDone(x))).sort((a,b)=>String(a.project_name||'').localeCompare(String(b.project_name||''),undefined,{sensitivity:'base'})).map(x=>'<option value="'+x.id+'">'+esc(x.project_name)+'</option>').join('');`;
+  const listNew=`$('projectSelect').innerHTML='<option value="">Select existing project</option>'+tfUniqueProjects(projects.filter(x=>!tfProjectDone(x)&&(role!=='project_manager'||x.created_by===user.id))).sort((a,b)=>String(a.project_name||'').localeCompare(String(b.project_name||''),undefined,{sensitivity:'base'})).map(x=>'<option value="'+x.id+'">'+esc(x.project_name)+'</option>').join('');`;
   const patch=
    rep('</head>','<style>'+css+'</style><script>setTimeout(function(){document.documentElement.classList.add("tf-dash-ready")},15000)</'+'script><script src="/delivery-export.js"></'+'script></head>','pop-up styles')+
    (loginMarkup&&loginCss?'{const m=html.match(/<div id="auth" class="auth">[\\s\\S]*?(?=<div id="app" class="wrap hidden">)/);if(m){html=html.replace(m[0],()=>'+js(loginMarkup)+');html=html.replace("</head>",()=>'+js('<style id="bu-login-v3">'+loginCss+'</style>')+'+"</head>");}}':'')+

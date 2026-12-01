@@ -842,7 +842,7 @@ renderProjects = function () {
     const isOwner = (role === 'owner' || role === 'manager');
     const isPM = role === 'project_manager';
     const isViewer = !isOwner && !isPM;
-    const mine = projects.filter(p => isOwner || (isPM && p.created_by === user?.id));
+    const mine = projects.filter(p => isOwner || isPM);
     const activeProjects = mine.filter(p => p.status !== 'cancelled' && !(typeof tfProjectDone === 'function' && tfProjectDone(p)));
     const visibleBookings = bookings.filter(b => isOwner || (isPM && mine.some(p => p.id === b.project_id)));
     const confirmedBookings = visibleBookings.filter(b => !['cancelled','returned'].includes(b.status));
@@ -882,7 +882,7 @@ renderProjects = function () {
         + (role === 'owner' ? action('📊','Excel Import','Import the furniture catalogue from Excel','openExcelImport()') : '')
         + '</div>';
     } else if (isPM) {
-      actions = action('▤','My Projects','View your projects and schedules',"dashboardGo('projects')")
+      actions = action('◷','Project Schedule','View all active projects and their dates','openProjectCalendar()') + action('▤','All Projects','View all projects and their schedules',"dashboardGo('projects')")
         + action('▦','Furniture Catalogue','Browse and select available furniture',"dashboardGo('catalog')");
     } else {
       actions = action('▦','Furniture Catalogue','Browse the Build-Up furniture collection',"dashboardGo('catalog')");
@@ -902,8 +902,8 @@ renderProjects = function () {
         + stat('Furniture Items',furnitureCount)
         + stat('Available Furniture Units',availableFurnitureUnits);
     } else if (isPM) {
-      stats = stat('My Active Projects',activeProjects.length)
-        + stat('My Confirmed Bookings',confirmedBookings.length)
+      stats = stat('Active Projects',activeProjects.length)
+        + stat('Confirmed Bookings',confirmedBookings.length)
         + stat('Upcoming Deliveries',upcomingDeliveries)
         + stat('Furniture Items',furnitureCount);
     } else {
@@ -918,7 +918,7 @@ renderProjects = function () {
 
       + '<h2 class="tf-dash-section-title">'+(isOwner?'Management & Operations':isPM?'Project Tools':'Browse')+'</h2>'
       + '<div class="tf-dash-actions">'+actions+'</div>'
-      + '<div class="tf-dash-recent"><div class="dashboard-section-heading"><h2>'+(isPM?'My Recent Projects':'Recent Projects')+'</h2>'+(isViewer?'':'<button type="button" onclick="dashboardGo(\'projects\')">View all projects →</button>')+'</div><div>'+recentHtml+'</div></div>'
+      + '<div class="tf-dash-recent"><div class="dashboard-section-heading"><h2>'+(isPM?'Recent Projects':'Recent Projects')+'</h2>'+(isViewer?'':'<button type="button" onclick="dashboardGo(\'projects\')">View all projects →</button>')+'</div><div>'+recentHtml+'</div></div>'
       + '<div class="dashboard-footnote">Your projects and furniture records remain in the existing shared catalogue.</div>'
       + '</div>';
   };
