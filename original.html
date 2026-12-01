@@ -194,68 +194,87 @@ function addHeader(ws,h){ws.addRow(h);const r=ws.getRow(1);r.font={bold:true,col
 async function photoData(url){const res=await fetch(url);if(!res.ok)throw new Error('Photo download failed');const blob=await res.blob(),buf=await blob.arrayBuffer(),bytes=new Uint8Array(buf);let bin='';for(let i=0;i<bytes.length;i++)bin+=String.fromCharCode(bytes[i]);const type=blob.type||'image/jpeg',extension=type.includes('png')?'png':type.includes('gif')?'gif':'jpeg';return {base64:'data:'+type+';base64,'+btoa(bin),extension}}
 function downloadBlob(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
 async function exportCatalogue(){
- try{
-  if(!['owner','manager','project_manager'].includes(role))throw new Error('You do not have permission to export the catalogue.');
-  $('notice').textContent='Preparing a fresh catalogue export…';toast('Catalogue export started. With photos this can take several minutes; keep this page open.');
-  const [allItems,allCats,allImages]=await Promise.all([
-   rows(sb.from('furniture_items').select('*').eq('active',true).order('item_code')),
-   rows(sb.from('categories').select('id,name').order('name')),
-   rows(sb.from('furniture_images').select('furniture_id,storage_path,display_order').order('display_order').order('created_at'))
-  ]);
-  if(!allItems.length)throw new Error('There are no active catalogue items to export.');
-  const categoryName=id=>allCats.find(c=>c.id===id)?.name||'Uncategorised';
-  const imageByItem={};
-  for(const im of allImages)if(im.storage_path&&!imageByItem[im.furniture_id])imageByItem[im.furniture_id]=im.storage_path;
-  const groups={};
-  for(const it of allItems){
-   const group=it.source_sheet||categoryName(it.category_id)||'Catalogue';
-   (groups[group]??=[]).push(it);
-  }
-  const wb=workbookReady();wb.creator='buildup';wb.subject='Furniture Catalogue Export';
-  const baseHeaders=['Application Item ID','Item Code','Category','Description','Quantity','Unit','Unit Price (AED)','Total Price (AED)','Shelf / Location','Remarks','Booked','Purchase Detail','Last Update','Transfer Detail','Dimension','Notes','Source Sheet','Source Row'];
-  let embedded=0,photoErrors=0,total=allItems.length,done=0;
-  for(const [group,arr] of Object.entries(groups)){
-   let sheetName=String(group||'Catalogue').replace(/[\/*?:\[\]]/g,' ').slice(0,31)||'Catalogue';
-   let unique=sheetName,n=2;while(wb.getWorksheet(unique))unique=(sheetName.slice(0,27)+' '+n++).slice(0,31);
-   const customKeys=[...new Set(arr.flatMap(it=>Object.keys(it.custom_fields&&typeof it.custom_fields==='object'?it.custom_fields:{})))].filter(k=>!['review_flags','proposed_import_key'].includes(k)).sort((a,b)=>a.localeCompare(b));
-   const headers=[...baseHeaders,...customKeys,'Photo'];
-   const ws=wb.addWorksheet(unique);ws.columns=headers.map((h,i)=>({width:i===3?58:i===headers.length-1?18:i>=baseHeaders.length?22: i===0?38:18}));
-   addHeader(ws,headers);
-   const photoCol=headers.length-1,rowsForPhotos=[];
-   for(const it of arr){
-    const cf=it.custom_fields&&typeof it.custom_fields==='object'?it.custom_fields:{};
-    const values=[it.id,it.item_code||'',categoryName(it.category_id),it.description||it.name||'',num(it.quantity),it.unit||'NOS',it.unit_price==null?'':num(it.unit_price),it.total_value==null?(it.unit_price==null?'':num(it.unit_price)*num(it.quantity)):num(it.total_value),it.shelf_location||'',it.remarks||'',it.booked||'',it.purchase_detail||'',it.last_update||'',it.transfer_detail||'',it.dimension||'',it.notes||'',it.source_sheet||'',it.source_row??''];
-    for(const key of customKeys){const v=cf[key];values.push(v==null?'':typeof v==='object'?JSON.stringify(v):String(v));}
-    values.push('');
-    const row=ws.addRow(values);row.height=58;row.alignment={vertical:'middle',wrapText:true};
-    const path=imageByItem[it.id];if(path)rowsForPhotos.push({it,row,path});
-    done++;if(done%100===0)$('notice').textContent='Preparing catalogue export: '+done.toLocaleString()+' / '+total.toLocaleString()+' items…';
-   }
-   for(let i=0;i<rowsForPhotos.length;i+=12){
-    const batch=rowsForPhotos.slice(i,i+12);$('notice').textContent='Adding photos to "'+unique+'": '+Math.min(i+12,rowsForPhotos.length)+' / '+rowsForPhotos.length+' (whole catalogue: '+done.toLocaleString()+' / '+total.toLocaleString()+' items)…';
-    await Promise.all(batch.map(async x=>{
-     try{
-      const {data:blob,error}=await sb.storage.from('furniture-images').download(x.path);if(error)throw error;
-      const type=(blob.type||'').toLowerCase(),ext=type.includes('png')||/\.png$/i.test(x.path)?'png':'jpeg';
-      if(!type.includes('png')&&!type.includes('jpeg')&&!type.includes('jpg')&&!/\.(png|jpe?g)$/i.test(x.path))throw new Error('Unsupported photo format');
-      const bytes=new Uint8Array(await blob.arrayBuffer()),imageId=wb.addImage({buffer:bytes,extension:ext});
-      ws.addImage(imageId,{tl:{col:photoCol,row:x.row.number-1},br:{col:photoCol+1,row:x.row.number}});embedded++;
-     }catch(e){x.row.getCell(photoCol+1).value='Photo not embedded';photoErrors++;}
-    }));
-   }
-   ws.views=[{state:'frozen',ySplit:1}];ws.autoFilter={from:'A1',to:ws.getRow(1).getCell(headers.length).address};
-  }
-  const summary=wb.addWorksheet('Export Summary');
-  summary.addRows([['buildup Furniture Catalogue'],['Exported At',new Date()],['Active Items',allItems.length],['Categories',new Set(allItems.map(x=>x.category_id)).size],['Items With Photos',Object.keys(imageByItem).filter(id=>allItems.some(x=>x.id===id)).length],['Photos Embedded',embedded],['Photos Not Embedded',photoErrors],['Note','This workbook can be re-imported. Application Item ID and source references are included to preserve existing booking links.']]);
-  summary.getColumn(1).width=28;summary.getColumn(2).width=100;summary.getRow(1).font={bold:true,size:16};
-  const buf=await wb.xlsx.writeBuffer();
-  downloadBlob(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'buildup_Full_Catalogue_'+new Date().toISOString().slice(0,10)+'.xlsx');
-  $('notice').textContent=allItems.length.toLocaleString()+' active furniture records · '+embedded.toLocaleString()+' photos embedded'+(photoErrors?' · '+photoErrors+' photo(s) could not be embedded':'');
-  toast('Catalogue exported: '+allItems.length.toLocaleString()+' items, '+embedded.toLocaleString()+' photos embedded.');
- }catch(e){$('notice').textContent='Export could not be completed: '+(e.message||String(e));toast(e.message||String(e));}
+try{
+if(!['owner','manager','project_manager'].includes(role))throw new Error('You do not have permission to export the catalogue.');
+$('notice').textContent='Preparing a fresh catalogue export…';toast('Catalogue export started. With photos this can take several minutes; keep this page open.');
+const [allItems,allCats,allImages]=await Promise.all([
+rows(sb.from('furniture_items').select('*').eq('active',true).order('item_code')),
+rows(sb.from('categories').select('id,name').order('name')),
+rows(sb.from('furniture_images').select('furniture_id,storage_path,display_order').order('display_order').order('created_at'))
+]);
+if(!allItems.length)throw new Error('There are no active catalogue items to export.');
+const categoryName=id=>allCats.find(c=>c.id===id)?.name||'Uncategorised';
+const imageByItem={};
+for(const im of allImages)if(im.storage_path&&!imageByItem[im.furniture_id])imageByItem[im.furniture_id]=im.storage_path;
+const groups={};
+for(const it of allItems){const group=it.source_sheet||categoryName(it.category_id)||'Catalogue';(groups[group]??=[]).push(it);}
+const MASTER_ORDER=['1 sofa','2outdoor furniture','3chairs','4bar stool','5ottomans','6coffee table','7storage items','8bu time items','9brochure holder','10office items','11electrical','11a-ac like new','ac-very old & many time used','12 audio video & electronics','13 security items','14decorative items','14b- pot','15rug','16miscellaneous','17ipad stand','18pillow','19flag','20mannequin','21sheikh photo','22computer','22a-router,switch','22c-server box','22b-printer','23led tv','25curtain','26bathroom access.','26a-water tank','24dct decorative itme','16a-mis.','empty','29-general'];
+const orderOf=n=>{const i=MASTER_ORDER.indexOf(String(n).trim().toLowerCase());return i<0?999:i};
+const groupList=Object.entries(groups).sort((a,b)=>orderOf(a[0])-orderOf(b[0])||String(a[0]).localeCompare(String(b[0]),undefined,{numeric:true}));
+const wb=workbookReady();wb.creator='buildup';wb.subject='Furniture Catalogue Export';
+const stdHeaders=['SR. NO.','CODE','PICTURE','QTY.','DESCRIPTION','UNIT PRICE (DHS.)','TOTAL AMOUNT (DHS.)','REMARKS','SHELVE NO. & QTY.','PURCHASE DETAIL','LAST UPDATE BY QTY','TRANSFER DETAIL'];
+const acHeaders=['SR. NO.','CODE','BRAND','QTY.','INDOOR','OUTDOOR','UNIT PRICE (DHS.)','TOTAL AMOUNT (DHS.)','REMARKS','SHELVE NO. & QTY.','PURCHASE DETAIL','LAST UPDATE BY QTY','TRANSFER DETAIL'];
+const stdWidths=[8,18,18,9,52,14,16,22,28,34,16,34],acWidths=[8,14,34,9,18,18,14,16,22,22,28,16,34];
+const hiddenKeys=new Set(['review_flags','proposed_import_key','record_type','row_note_before','condition','indoor_detail','outdoor_detail']);
+const cfOf=it=>it.custom_fields&&typeof it.custom_fields==='object'?it.custom_fields:{};
+const txt=v=>v==null?'':typeof v==='object'?JSON.stringify(v):String(v);
+const now=new Date(),dateText='DATE :- '+String(now.getDate()).padStart(2,'0')+'/'+String(now.getMonth()+1).padStart(2,'0')+'/'+now.getFullYear();
+let embedded=0,photoErrors=0,total=allItems.length,done=0;
+for(const [group,groupItems] of groupList){
+const arr=[...groupItems].sort((a,b)=>(Number(a.source_row)||0)-(Number(b.source_row)||0));
+let sheetName=String(group||'Catalogue').replace(/[\/*?:\[\]]/g,' ').slice(0,31)||'Catalogue';
+let unique=sheetName,n=2;while(wb.getWorksheet(unique))unique=(sheetName.slice(0,27)+' '+n++).slice(0,31);
+const isAC=arr.some(it=>cfOf(it).record_type==='ac_equipment');
+const customKeys=[...new Set(arr.flatMap(it=>Object.keys(cfOf(it))))].filter(k=>!hiddenKeys.has(k)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+const hasDim=arr.some(it=>it.dimension),hasNotes=arr.some(it=>it.notes);
+const headers=[...(isAC?acHeaders:stdHeaders),...customKeys,...(hasDim?['DIMENSION']:[]),...(hasNotes?['NOTES']:[]),...(isAC?['PICTURE']:[])];
+const photoCol=isAC?headers.length-1:2;
+const ws=wb.addWorksheet(unique);
+const baseWidths=isAC?acWidths:stdWidths;
+ws.columns=headers.map((h,i)=>({width:i<baseWidths.length?baseWidths[i]:22}));
+ws.addRow([]);
+const titleRow=ws.addRow([String(group).trim().toUpperCase()]);titleRow.font={bold:true,size:14};titleRow.getCell(8).value=dateText;titleRow.getCell(8).font={bold:true};
+const hr=ws.addRow(headers);hr.font={bold:true,color:{argb:'FFFFFFFF'}};hr.alignment={vertical:'middle',horizontal:'center',wrapText:true};hr.height=30;
+hr.eachCell(c=>{c.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF2B2F33'}}});
+const rowsForPhotos=[];let serial=0;
+for(const it of arr){
+const c=cfOf(it);
+if(c.row_note_before){for(const line of String(c.row_note_before).split('\n')){const nr=ws.addRow(isAC?['','',line]:['',line]);nr.font={bold:true,italic:true};nr.height=22;}}
+serial++;
+const qtyOut=(it.quantity_valid===false&&it.quantity_text)?it.quantity_text:num(it.quantity);
+const priceOut=it.unit_price==null?'':num(it.unit_price);
+const totalOut=it.total_value==null?(it.unit_price==null?'':num(it.unit_price)*num(it.quantity)):num(it.total_value);
+const sr={formula:'ROW()-3',result:serial};
+const base=isAC?[sr,it.item_code||'',it.description||it.name||'',qtyOut,txt(c.indoor_detail),txt(c.outdoor_detail),priceOut,totalOut,it.remarks||'',it.shelf_location||'',it.purchase_detail||'',it.last_update||'',it.transfer_detail||'']
+:[sr,it.item_code||'','',qtyOut,it.description||it.name||'',priceOut,totalOut,it.remarks||'',it.shelf_location||'',it.purchase_detail||'',it.last_update||'',it.transfer_detail||''];
+const values=[...base,...customKeys.map(k=>txt(c[k])),...(hasDim?[it.dimension||'']:[]),...(hasNotes?[it.notes||'']:[]),...(isAC?['']:[])];
+const row=ws.addRow(values);row.alignment={vertical:'middle',wrapText:true};row.height=imageByItem[it.id]?80:30;
+const path=imageByItem[it.id];if(path)rowsForPhotos.push({it,row,path});
+done++;if(done%100===0)$('notice').textContent='Preparing catalogue export: '+done.toLocaleString()+' / '+total.toLocaleString()+' items…';
 }
-
-
+for(let i=0;i<rowsForPhotos.length;i+=12){
+const batch=rowsForPhotos.slice(i,i+12);$('notice').textContent='Adding photos to "'+unique+'": '+Math.min(i+12,rowsForPhotos.length)+' / '+rowsForPhotos.length+' (whole catalogue: '+done.toLocaleString()+' / '+total.toLocaleString()+' items)…';
+await Promise.all(batch.map(async x=>{
+try{
+const {data:blob,error}=await sb.storage.from('furniture-images').download(x.path);if(error)throw error;
+const type=(blob.type||'').toLowerCase(),ext=type.includes('png')||/\.png$/i.test(x.path)?'png':'jpeg';
+if(!type.includes('png')&&!type.includes('jpeg')&&!type.includes('jpg')&&!/\.(png|jpe?g)$/i.test(x.path))throw new Error('Unsupported photo format');
+const bytes=new Uint8Array(await blob.arrayBuffer()),imageId=wb.addImage({buffer:bytes,extension:ext});
+ws.addImage(imageId,{tl:{col:photoCol,row:x.row.number-1},br:{col:photoCol+1,row:x.row.number}});embedded++;
+}catch(e){x.row.getCell(photoCol+1).value='Photo not embedded';photoErrors++;}
+}));
+}
+ws.views=[{state:'frozen',ySplit:3}];ws.autoFilter={from:{row:3,column:1},to:{row:3,column:headers.length}};
+}
+const summary=wb.addWorksheet('Export Summary');
+summary.addRows([['buildup Furniture Catalogue'],['Exported At',new Date()],['Active Items',allItems.length],['Categories',new Set(allItems.map(x=>x.category_id)).size],['Items With Photos',Object.keys(imageByItem).filter(id=>allItems.some(x=>x.id===id)).length],['Photos Embedded',embedded],['Photos Not Embedded',photoErrors],['Note','Sheets follow the 2026 master furniture list layout and can be re-imported into this application or pasted back into Google Sheets.']]);
+summary.getColumn(1).width=28;summary.getColumn(2).width=100;summary.getRow(1).font={bold:true,size:16};
+const buf=await wb.xlsx.writeBuffer();
+downloadBlob(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'buildup_Full_Catalogue_'+new Date().toISOString().slice(0,10)+'.xlsx');
+$('notice').textContent=allItems.length.toLocaleString()+' active furniture records · '+embedded.toLocaleString()+' photos embedded'+(photoErrors?' · '+photoErrors+' photo(s) could not be embedded':'');
+toast('Catalogue exported: '+allItems.length.toLocaleString()+' items, '+embedded.toLocaleString()+' photos embedded.');
+}catch(e){$('notice').textContent='Export could not be completed: '+(e.message||String(e));toast(e.message||String(e));}
+}
 
 async function buildDeliveryOrderBlob(projectId,bookingId=null){
  const p=projects.find(x=>x.id===projectId);if(!p)throw new Error('Project not found.');
@@ -410,14 +429,14 @@ async function analyseExcelWorkbook(){
     const vals=ws.getRow(rn).values.slice(1).map(excelCellText),norm=vals.map(x=>x.toUpperCase().replace(/\s+/g,' ').trim());
     const hasCode=norm.some(x=>/^(CODE|ITEM CODE|AC CODE)$/.test(x)),hasQty=norm.some(x=>/^(QTY\.?|QUANTITY|IN STORE)$/.test(x));
     const hasDesc=norm.some(x=>/DESCRIPTION|ITEM NAME/.test(x)),hasBrand=norm.some(x=>/BRAND|MODEL/.test(x)),hasIndoor=norm.some(x=>/INDOOR/.test(x)),hasOutdoor=norm.some(x=>/OUTDOOR/.test(x));
-    if(isAC?(hasCode&&(hasBrand||hasIndoor||hasOutdoor)):(hasDesc&&(hasCode||hasQty))){headerRow=rn;headers=vals.map((x,i)=>String(x||('Column '+(i+1))).trim());break;}
+    if(isAC?(hasCode&&(hasBrand||hasIndoor||hasOutdoor)):(hasDesc&&(hasCode||hasQty))){headerRow=rn;const aboveVals=rn>1?ws.getRow(rn-1).values.slice(1).map(excelCellText):[];headers=vals.map((x,i)=>String(x||aboveVals[i]||('Column '+(i+1))).trim());break;}
    }
    if(!headerRow){unmapped.push({name:ws.name,rows:ws.rowCount||0});continue;}
    const normHeaders=headers.map(x=>x.toUpperCase().replace(/\s+/g,' ').trim());
    for(const [key,re] of Object.entries(aliases))idx[key]=normHeaders.findIndex(x=>re.test(x));
    const imageRows=new Map();let sheetImageCount=0;
    try{for(const im of (ws.getImages?ws.getImages():[])){sheetImageCount++;const tl=im.range?.tl||{},rowNo=Math.floor(tl.nativeRow??tl.row??0)+1;if(!imageRows.has(rowNo))imageRows.set(rowNo,[]);imageRows.get(rowNo).push(im.imageId);}}catch(e){}
-   totalImageAnchors+=sheetImageCount;let sheetItems=0;
+   totalImageAnchors+=sheetImageCount;let sheetItems=0;let pendingNotes=[];
    for(let rn=headerRow+1;rn<=(ws.rowCount||0);rn++){
     const row=ws.getRow(rn),vals=headers.map((h,i)=>excelCellText(row.getCell(i+1).value));
     const get=k=>idx[k]>=0?vals[idx[k]]||'':'';
@@ -425,7 +444,8 @@ async function analyseExcelWorkbook(){
     const candidate=!!(code||desc||brand||excelCellText(qtyRaw)||get('indoor')||get('outdoor'));
     if(!candidate)continue;totalCandidates++;
     let description=String(desc||'').trim();
-    if(!description){manualReview++;continue;}
+    {const isNoteRow=!description||(isAC&&!String(code||'').trim()&&!get('indoor')&&!get('outdoor')&&!excelCellText(qtyRaw));if(isNoteRow){const noteText=isAC?String(description||'').trim():vals.slice(1).filter(x=>String(x||'').trim()).join(' | ').trim();if(noteText&&!/^(TOTAL|SUBTOTAL)\b/i.test(noteText))pendingNotes.push(noteText);}}
+if(!description){manualReview++;continue;}
     if(/^TOTAL\b|^SUBTOTAL\b/i.test(description)){manualReview++;continue;}
     const sourceSheet=get('sourceSheet')||ws.name;
     const sourceRowRaw=get('sourceRow'),sourceRow=sourceRowRaw!==''?(parseInt(sourceRowRaw,10)||rn):rn;
@@ -439,7 +459,7 @@ async function analyseExcelWorkbook(){
      if(mapped.has(c)||/^(PHOTO|PICTURE|IMAGE)$/i.test(headers[c]))continue;
      custom[headers[c]]=value;
     }
-    custom.record_type=isAC?'ac_equipment':'standard';
+    custom.record_type=isAC?'ac_equipment':'standard';if(!isAC&&get('brand'))custom.BRAND=get('brand');if(pendingNotes.length){custom.row_note_before=pendingNotes.join('\n');pendingNotes=[];}
     custom.review_flags=q.valid?'No obvious issue from basic checks':'QTY_MISSING - original quantity text preserved';
     if(isAC){custom.condition=get('remarks')||(/like new/i.test(ws.name)?'Like new':'Very old & many time used');custom.indoor_detail=get('indoor');custom.outdoor_detail=get('outdoor');}
     custom.proposed_import_key=sourceSheet+'::'+sourceRow;
