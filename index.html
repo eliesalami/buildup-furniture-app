@@ -63,7 +63,7 @@ function tfUniqueProjects(list){const hasActive=id=>bookings.some(b=>b.project_i
    rep(saveAnchor,saveAnchor+dupCheck,'duplicate project check')+
    rep(`<select id="bookingStatus"><option value="">All statuses</option>`,`<select id="bookingStatus"><option value="__active">Active bookings</option><option value="__done">Done bookings</option><option value="">All (including cancelled)</option>`,'booking filter')+
    rep(`>Archive Project</button>`,`>Cancel Project</button>`,'cancel project label')+
-   rep(`const TF_IMPORT_DRY_RUN=false;`,`const TF_IMPORT_DRY_RUN=true;`,'import test mode')+
+   rep(`const TF_IMPORT_DRY_RUN=false;`,`const TF_IMPORT_DRY_RUN=false;`,'import test mode')+
    rep(`This preview build is test-only and will not change the shared catalogue.`,`'+(TF_IMPORT_DRY_RUN?'This is a test run: nothing in the catalogue is changed.':'Applying the import replaces the active catalogue after you confirm. A full backup is downloaded first.')+'`,'import text')+
    rep(`if(!description){manualReview++;continue;}`,`if(!description){manualReview++;continue;}if(isAC&&!String(code||'').trim()&&!get('indoor')&&!get('outdoor')&&!excelCellText(qtyRaw)){manualReview++;continue;}`,'AC heading rows')+
    rep(`const q=importQuantity(qtyRaw);if(!q.valid)invalidQty++;`,`let q=importQuantity(qtyRaw);if(isAC&&!q.valid&&!excelCellText(qtyRaw)&&String(code||'').trim()){q={valid:true,quantity:1,text:'',assumed:'AC row counted as 1 unit'}}if(!q.valid)invalidQty++;`,'AC quantity')+
