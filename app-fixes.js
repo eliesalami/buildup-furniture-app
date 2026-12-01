@@ -1993,3 +1993,38 @@ renderProjects = function () {
     if(/Validate Import|Backup\s*&\s*Replace/i.test(b.textContent||'')){e.preventDefault();e.stopImmediatePropagation();toast('Update mode is preview-only for now. Nothing was changed.');}
   },true);
 })();
+
+/* ===== Database safety backup (paged). The single-request backup now times out on the larger database. ===== */
+(function(){
+  const TABLES=['profiles','categories','furniture_items','furniture_images','projects','bookings','booking_items','furniture_usage_history','dispatches','dispatch_items','returns','return_items','activity_log','furniture_deletion_requests','project_delivery_list_versions','project_reference_counters'];
+  async function readAll(name){
+    const out=[],size=1000;
+    for(let from=0;;from+=size){
+      let r=await sb.from(name).select('*').order('id',{ascending:true}).range(from,from+size-1);
+      if(r.error&&/does not exist|42703/i.test(String(r.error.message||'')+String(r.error.code||'')))r=await sb.from(name).select('*').range(from,from+size-1);
+      if(r.error)throw new Error(name+': '+(r.error.message||String(r.error)));
+      out.push(...r.data);
+      if(r.data.length<size)break;
+    }
+    const c=await sb.from(name).select('*',{count:'exact',head:true});
+    if(c.error)throw new Error(name+' count: '+(c.error.message||String(c.error)));
+    if(c.count!=null&&c.count!==out.length)throw new Error(name+': read '+out.length+' rows but the table has '+c.count+'. Try again.');
+    return out;
+  }
+  window.downloadSystemBackup=async function(){
+    try{
+      if(role!=='owner')throw new Error('Owner access required for full system backup.');
+      if(/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent))throw new Error('Backup needs a desktop browser.');
+      toast('Preparing database backup…');
+      const tables={},counts={};let n=0;
+      for(const t of TABLES){
+        const el=document.getElementById('excelImportProgress');if(el)el.textContent='Creating database backup: '+t+' ('+(++n)+'/'+TABLES.length+')…';
+        tables[t]=await readAll(t);counts[t]=tables[t].length;
+      }
+      const json=JSON.stringify({format:'buildup-database-backup',version:2,created_at:new Date().toISOString(),note:'Photo files stay in storage; this file lists their storage paths.',counts,tables});
+      downloadBlob(new Blob([json],{type:'application/json'}),'buildup_Database_Backup_'+new Date().toISOString().slice(0,10)+'.json');
+      toast('Database backup downloaded: '+counts.furniture_items.toLocaleString()+' items, '+counts.activity_log.toLocaleString()+' log entries.');
+      return true;
+    }catch(e){toast('Backup failed: '+(e.message||String(e)));return false;}
+  };
+})();

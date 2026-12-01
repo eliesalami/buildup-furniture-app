@@ -553,7 +553,7 @@ async function applyCatalogueImport(){
   const {data,error}=await sb.rpc('replace_furniture_catalogue',{p_items:payload,p_import_id:importId});if(error)throw error;databaseCommitted=true;
   const afterImages=await rows(sb.from('furniture_images').select('storage_path'));
   const afterSet=new Set(afterImages.map(x=>x.storage_path));
-  const obsolete=plan.oldImagePaths.filter(p=>p&&p.startsWith('catalogue-import/')&&!afterSet.has(p));
+  const obsolete=[].filter(p=>p&&p.startsWith('catalogue-import/')&&!afterSet.has(p));
   for(let i=0;i<obsolete.length;i+=100){const {error:e}=await sb.storage.from('furniture-images').remove(obsolete.slice(i,i+100));if(e)console.warn('Old import photo cleanup warning',e.message);}
   pendingCatalogueImport=null;closeModal();await load();
   toast('Catalogue replaced: '+Number(data.imported||0).toLocaleString()+' imported, '+Number(data.added||0).toLocaleString()+' added, '+Number(data.updated||0).toLocaleString()+' updated, '+Number(data.archived||0).toLocaleString()+' archived.');
