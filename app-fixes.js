@@ -842,7 +842,7 @@ renderProjects = function () {
     const isOwner = (role === 'owner' || role === 'manager');
     const isPM = role === 'project_manager';
     const isViewer = !isOwner && !isPM;
-    const mine = projects.filter(p => isOwner || isPM);
+    const mine = projects.filter(p => isOwner || (isPM && p.created_by === user?.id));
     const activeProjects = mine.filter(p => p.status !== 'cancelled' && !(typeof tfProjectDone === 'function' && tfProjectDone(p)));
     const visibleBookings = bookings.filter(b => isOwner || (isPM && mine.some(p => p.id === b.project_id)));
     const confirmedBookings = visibleBookings.filter(b => !['cancelled','returned'].includes(b.status));
@@ -882,7 +882,7 @@ renderProjects = function () {
         + (role === 'owner' ? action('📊','Excel Import','Import the furniture catalogue from Excel','openExcelImport()') : '')
         + '</div>';
     } else if (isPM) {
-      actions = action('◷','Project Schedule','View all active projects and their dates','openProjectCalendar()') + action('▤','All Projects','View all projects and their schedules',"dashboardGo('projects')")
+      actions = action('◷','All Projects','See every project, its PM and dates','tfOpenAllProjects()') + action('▤','My Projects','View your projects and schedules',"dashboardGo('projects')")
         + action('▦','Furniture Catalogue','Browse and select available furniture',"dashboardGo('catalog')");
     } else {
       actions = action('▦','Furniture Catalogue','Browse the Build-Up furniture collection',"dashboardGo('catalog')");
@@ -918,7 +918,7 @@ renderProjects = function () {
 
       + '<h2 class="tf-dash-section-title">'+(isOwner?'Management & Operations':isPM?'Project Tools':'Browse')+'</h2>'
       + '<div class="tf-dash-actions">'+actions+'</div>'
-      + '<div class="tf-dash-recent"><div class="dashboard-section-heading"><h2>'+(isPM?'Recent Projects':'Recent Projects')+'</h2>'+(isViewer?'':'<button type="button" onclick="dashboardGo(\'projects\')">View all projects →</button>')+'</div><div>'+recentHtml+'</div></div>'
+      + '<div class="tf-dash-recent"><div class="dashboard-section-heading"><h2>'+(isPM?'My Recent Projects':'Recent Projects')+'</h2>'+(isViewer?'':'<button type="button" onclick="dashboardGo(\'projects\')">View all projects →</button>')+'</div><div>'+recentHtml+'</div></div>'
       + '<div class="dashboard-footnote">Your projects and furniture records remain in the existing shared catalogue.</div>'
       + '</div>';
   };
@@ -2061,5 +2061,21 @@ renderProjects = function () {
       stage.textContent='Finished. Your file is downloading.';
       setTimeout(()=>{try{ov.remove();}catch(e){}window.__tfExporting=false;},1200);
     }
+  };
+})();
+
+;(function(){
+  window.tfOpenAllProjects=async function(){
+    try{
+      const {data,error}=await sb.rpc('pm_project_overview');if(error)throw error;
+      const today=new Date().toISOString().slice(0,10);
+      const fmt=v=>v?String(v).slice(0,10).split('-').reverse().join('/'):'—';
+      const rng=(a,b)=>(a||b)?fmt(a)+((b&&b!==a)?' → '+fmt(b):''):'—';
+      const list=(data||[]).filter(p=>p.status!=='cancelled').filter(p=>{const last=p.dismantling_end||p.show_end||p.build_up_end||p.end_date||'';return !last||String(last).slice(0,10)>=today;})
+        .sort((x,y)=>String(x.build_up_start||x.furniture_delivery_date||x.start_date||'9999').localeCompare(String(y.build_up_start||y.furniture_delivery_date||y.start_date||'9999')));
+      const rowsHtml=list.map(p=>'<tr><td><b>'+esc(p.project_name||'')+'</b></td><td>'+esc(p.pm_name||'—')+'</td><td>'+esc(rng(p.build_up_start,p.build_up_end))+'</td><td>'+esc(fmt(p.furniture_delivery_date))+'</td><td>'+esc(rng(p.show_start,p.show_end))+'</td><td>'+esc(rng(p.dismantling_start,p.dismantling_end))+'</td></tr>').join('');
+      const body='<p class="muted small">All current projects, who is managing them and their dates. Read-only.</p><div class="tablewrap" style="max-height:60vh;overflow:auto"><table><thead><tr><th>Project</th><th>Project manager</th><th>Build-up</th><th>Furniture delivery</th><th>Show</th><th>Dismantling</th></tr></thead><tbody>'+(rowsHtml||'<tr><td colspan="6">No current projects.</td></tr>')+'</tbody></table></div>';
+      modal('All Projects ('+list.length+')',body,'<button onclick="closeModal()">Close</button>');
+    }catch(e){toast(e.message||String(e));}
   };
 })();
