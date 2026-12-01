@@ -251,6 +251,7 @@ saveBooking=async function(){const hadSelection=Object.keys(selection).length>0;
   history.replaceState({tfApp:true,tfPage:'dashboard'},'',location.href);
   history.pushState({tfApp:true,tfPage:'dashboard'},'',location.href);
   window.addEventListener('popstate',function(event){
+    if(window.__tfActiveWork&&window.__tfActiveWork()&&!(window.__tfAllowNav&&window.__tfAllowNav())){try{history.pushState({tfWorkGuardV2:true,nonce:Date.now()},'',location.href)}catch(e){}if(typeof toast==='function')toast('Your work is not saved yet. Save it or cancel the project before going back.');return;}
     const page=event.state&&event.state.tfApp?event.state.tfPage:'dashboard';
     (tfPageFns[page]||tfPageFns.dashboard)();tfApplyContextVisibility();
     if(page==='dashboard'&&event.state&&event.state.tfApp)history.pushState({tfApp:true,tfPage:'dashboard'},'',location.href);
@@ -1886,7 +1887,7 @@ renderProjects = function () {
   });
   pageObserver.observe(document.documentElement,{attributes:true,attributeFilter:['class','style'],childList:true,subtree:true});
   document.addEventListener('focusin',function(){if(activeWork())pushGuard();},true);
-  window.addEventListener('popstate',function(event){
+  window.__tfActiveWork=function(){return activeWork()};window.__tfAllowNav=function(){return allowNavigation};window.addEventListener('popstate',function(event){
     if(!activeWork()||allowNavigation)return;
     event.stopImmediatePropagation();
     event.stopPropagation();
