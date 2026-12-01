@@ -225,7 +225,7 @@ const arr=[...groupItems].sort((a,b)=>(Number(a.source_row)||0)-(Number(b.source
 let sheetName=String(group||'Catalogue').replace(/[\/*?:\[\]]/g,' ').slice(0,31)||'Catalogue';
 let unique=sheetName,n=2;while(wb.getWorksheet(unique))unique=(sheetName.slice(0,27)+' '+n++).slice(0,31);
 const isAC=arr.some(it=>cfOf(it).record_type==='ac_equipment');
-const customKeys=[...new Set(arr.flatMap(it=>Object.keys(cfOf(it))))].filter(k=>!hiddenKeys.has(k)).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+const customKeys=[...new Set(arr.flatMap(it=>Object.keys(cfOf(it))))].filter(k=>!hiddenKeys.has(k)&&!/^SR\.? ?NO\.?$/i.test(String(k).trim())).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
 const hasDim=arr.some(it=>it.dimension),hasNotes=arr.some(it=>it.notes);
 const headers=[...(isAC?acHeaders:stdHeaders),...customKeys,...(hasDim?['DIMENSION']:[]),...(hasNotes?['NOTES']:[]),...(isAC?['PICTURE']:[])];
 const photoCol=isAC?headers.length-1:2;
