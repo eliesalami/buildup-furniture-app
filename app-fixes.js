@@ -1401,7 +1401,7 @@ renderProjects = function () {
     const count=Object.values(selection||{}).reduce((sum,item)=>sum+num(item.qty),0);
     button.textContent=count>0?'Review Selection ('+count+')':'My Selection (0)';
     button.setAttribute('aria-label',count>0?'Review '+count+' selected furniture units':'Open My Selection');
-    button.style.display=active&&onCatalog?'inline-flex':'none';
+    button.style.display=onCatalog?'inline-flex':'none';
   }
   const wrap=function(name){
     const original=window[name];
@@ -1633,8 +1633,7 @@ renderProjects = function () {
   function tfUpdateDeliveryReferenceDisplay(projectId){
     const select=$('projectSelect');if(!select)return;
     const old=$('tfDeliveryReferenceDisplay');if(old)old.remove();
-    const nameInput=$('projectName');
-    const label=nameInput&&nameInput.parentElement?nameInput.parentElement.querySelector('label'):null;
+    const label=select.parentElement?select.parentElement.querySelector('label'):null;
     if(!label)return;
     let badge=$('tfDeliveryRefBadge');
     if(!badge){badge=document.createElement('span');badge.id='tfDeliveryRefBadge';badge.style.cssText='margin-left:10px;padding:2px 8px;border:1px solid #3a4146;border-radius:6px;background:#15191b;color:#d8dee2;font-size:11px;font-weight:700;letter-spacing:.3px;white-space:nowrap';}
@@ -1944,3 +1943,4 @@ renderProjects = function () {
 })();
 /* ===== no flash of the old dashboard ===== */
 (function(){var root=document.documentElement;function mark(){root.classList.add('tf-dash-ready')}var st=document.createElement('style');st.id='tf-dash-guard';st.textContent='html:not(.tf-dash-ready) #dashboardView{visibility:hidden}';document.head.appendChild(st);if(typeof renderDashboard==='function'){var prev=renderDashboard;renderDashboard=function(){try{return prev.apply(this,arguments)}finally{mark()}};}else{mark()}setTimeout(mark,8000);})();
+;(function(){try{var s=document.createElement('style');s.id='tf-hide-filter-row';s.textContent='html body #tf-project-filter-row{display:none!important}';document.head.appendChild(s)}catch(e){}})();
