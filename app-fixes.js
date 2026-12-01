@@ -838,7 +838,7 @@ renderProjects = function () {
 
   window.renderDashboard = function () {
     const root = $('dashboardView');
-    if (!root) return;
+    if (!root) return; if (!Array.isArray(projects) || !Array.isArray(bookings) || !Array.isArray(items)) { window.__tfDashSkipped = true; return; }
     const isOwner = (role === 'owner' || role === 'manager');
     const isPM = role === 'project_manager';
     const isViewer = !isOwner && !isPM;
@@ -902,8 +902,8 @@ renderProjects = function () {
         + stat('Furniture Items',furnitureCount)
         + stat('Available Furniture Units',availableFurnitureUnits);
     } else if (isPM) {
-      stats = stat('Active Projects',activeProjects.length)
-        + stat('Confirmed Bookings',confirmedBookings.length)
+      stats = stat('My Active Projects',activeProjects.length)
+        + stat('My Confirmed Bookings',confirmedBookings.length)
         + stat('Upcoming Deliveries',upcomingDeliveries)
         + stat('Furniture Items',furnitureCount);
     } else {
@@ -1943,7 +1943,7 @@ renderProjects = function () {
   pushGuard();
 })();
 /* ===== no flash of the old dashboard ===== */
-(function(){var root=document.documentElement;function mark(){root.classList.add('tf-dash-ready')}var st=document.createElement('style');st.id='tf-dash-guard';st.textContent='html:not(.tf-dash-ready) #dashboardView{visibility:hidden}';document.head.appendChild(st);if(typeof renderDashboard==='function'){var prev=renderDashboard;renderDashboard=function(){try{return prev.apply(this,arguments)}finally{mark()}};}else{mark()}setTimeout(mark,8000);})();
+(function(){var root=document.documentElement;function mark(){if(window.__tfDashSkipped){window.__tfDashSkipped=false;return}root.classList.add('tf-dash-ready')}var st=document.createElement('style');st.id='tf-dash-guard';st.textContent='html:not(.tf-dash-ready) #dashboardView{visibility:hidden}';document.head.appendChild(st);if(typeof renderDashboard==='function'){var prev=renderDashboard;renderDashboard=function(){try{return prev.apply(this,arguments)}finally{mark()}};}else{mark()}setTimeout(function(){root.classList.add('tf-dash-ready')},8000);})();
 ;(function(){try{var s=document.createElement('style');s.id='tf-hide-filter-row';s.textContent='html body #tf-project-filter-row.row:not(.hidden),html body #tf-project-filter-row.row.hidden{display:none!important}';document.head.appendChild(s)}catch(e){}})();
 
 /* ===== Import mode choice: Replace (default) or Update existing + add new (preview only) ===== */
