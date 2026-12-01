@@ -1945,3 +1945,51 @@ renderProjects = function () {
 /* ===== no flash of the old dashboard ===== */
 (function(){var root=document.documentElement;function mark(){root.classList.add('tf-dash-ready')}var st=document.createElement('style');st.id='tf-dash-guard';st.textContent='html:not(.tf-dash-ready) #dashboardView{visibility:hidden}';document.head.appendChild(st);if(typeof renderDashboard==='function'){var prev=renderDashboard;renderDashboard=function(){try{return prev.apply(this,arguments)}finally{mark()}};}else{mark()}setTimeout(mark,8000);})();
 ;(function(){try{var s=document.createElement('style');s.id='tf-hide-filter-row';s.textContent='html body #tf-project-filter-row.row:not(.hidden),html body #tf-project-filter-row.row.hidden{display:none!important}';document.head.appendChild(s)}catch(e){}})();
+
+/* ===== Import mode choice: Replace (default) or Update existing + add new (preview only) ===== */
+(function(){
+  if(window.__tfImportMode)return;window.__tfImportMode=true;
+  const norm=v=>String(v==null?'':v).trim().toLowerCase().replace(/\s+/g,' ');
+  const mode=()=>{const r=document.querySelector('input[name="tfImportMode"]:checked');return r?r.value:'replace'};
+  function addSelector(){
+    const f=document.getElementById('excelImportFile');
+    if(!f||document.getElementById('tfImportModeBox'))return;
+    const box=document.createElement('div');box.id='tfImportModeBox';
+    box.style.cssText='margin:12px 0;padding:10px 12px;border:1px solid #3a4146;border-radius:8px;background:#15191b;font-size:13px;line-height:1.6';
+    box.innerHTML='<div style="font-weight:700;margin-bottom:4px">Import mode</div>'+
+      '<label style="display:block;cursor:pointer"><input type="radio" name="tfImportMode" value="replace" checked> <b>Replace catalogue</b> &ndash; imports every workbook row as a new item and archives the old ones.</label>'+
+      '<label style="display:block;cursor:pointer;margin-top:4px"><input type="radio" name="tfImportMode" value="update"> <b>Update existing and add new</b> &ndash; matches by item code and sheet. <span style="color:#f1a36f">Preview only for now: nothing is written until item codes are cleaned.</span></label>';
+    (f.closest('.field')||f.parentElement).insertAdjacentElement('afterend',box);
+    box.addEventListener('change',function(){const o=document.getElementById('tfUpdatePreview');if(o)o.remove();renderPreview();});
+  }
+  function renderPreview(){
+    const rep=document.getElementById('excelImportReport');if(!rep||document.getElementById('tfUpdatePreview'))return;
+    if(mode()!=='update')return;
+    const p=(typeof pendingCatalogueImport!=='undefined')?pendingCatalogueImport:null;
+    if(!p||!p.rows)return;
+    const existing=(typeof items!=='undefined'?items:[]).filter(x=>x.active!==false);
+    const byCode=new Map(),bySheetRow=new Map();
+    const push=(m,k,x)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(x)};
+    for(const x of existing){const c=norm(x.item_code);if(c)push(byCode,norm(x.source_sheet)+'||'+c,x);push(bySheetRow,norm(x.source_sheet)+'||'+x.source_row,x);}
+    let matched=0,changed=0,unchanged=0,added=0,uncertain=0,viaRow=0;const hit=new Set();
+    for(const r of p.rows){
+      const c=norm(r.item_code);
+      const cand=c?byCode.get(norm(r.source_sheet)+'||'+c):bySheetRow.get(norm(r.source_sheet)+'||'+r.source_row);
+      if(!cand||!cand.length){added++;continue;}
+      if(cand.length>1||hit.has(cand[0].id)){uncertain++;continue;}
+      const e=cand[0];hit.add(e.id);matched++;if(!c)viaRow++;
+      const diff=norm(e.description)!==norm(r.description)||Number(e.quantity||0)!==Number(r.quantity||0)||Number(e.unit_price||0)!==Number(r.unit_price||0)||norm(e.shelf_location)!==norm(r.shelf_location)||norm(e.remarks)!==norm(r.remarks);
+      if(diff)changed++;else unchanged++;
+    }
+    const notInFile=existing.filter(x=>!hit.has(x.id)).length;
+    const n=v=>Number(v).toLocaleString();
+    rep.insertAdjacentHTML('afterbegin','<div class="panel" id="tfUpdatePreview"><b>Update mode preview</b> <span class="muted small">(nothing will be changed)</span><div class="row" style="margin-top:10px"><div><b>'+n(matched)+'</b><div class="muted small">Matched existing items ('+n(changed)+' with changes, '+n(unchanged)+' identical)</div></div><div><b>'+n(added)+'</b><div class="muted small">New items to add</div></div><div><b>'+n(uncertain)+'</b><div class="muted small">Uncertain (repeated codes) &ndash; need review</div></div><div><b>'+n(notInFile)+'</b><div class="muted small">Existing items not in the file (would stay as they are)</div></div></div><p class="muted small" style="margin-top:8px">'+n(viaRow)+' matches used sheet + row because the item has no code. The counts in the boxes below describe Replace mode, not Update mode.</p></div>');
+  }
+  let timer=null;
+  new MutationObserver(function(){clearTimeout(timer);timer=setTimeout(function(){addSelector();renderPreview();},250);}).observe(document.body,{childList:true,subtree:true});
+  document.addEventListener('click',function(e){
+    if(mode()!=='update')return;
+    const b=e.target&&e.target.closest?e.target.closest('button'):null;if(!b)return;
+    if(/Validate Import|Backup\s*&\s*Replace/i.test(b.textContent||'')){e.preventDefault();e.stopImmediatePropagation();toast('Update mode is preview-only for now. Nothing was changed.');}
+  },true);
+})();
