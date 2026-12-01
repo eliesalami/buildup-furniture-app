@@ -1413,6 +1413,7 @@ renderProjects = function () {
     };
   };
   ['render','renderItems','pick','continueToCatalogue','loadProject','clearProject','navCatalogue','navProjects','navDashboard'].forEach(wrap);
+  setInterval(update,400);
   update();
 })();
 
