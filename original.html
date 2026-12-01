@@ -438,9 +438,9 @@ async function analyseExcelWorkbook(){
    try{for(const im of (ws.getImages?ws.getImages():[])){sheetImageCount++;const tl=im.range?.tl||{},rowNo=Math.floor(tl.nativeRow??tl.row??0)+1;if(!imageRows.has(rowNo))imageRows.set(rowNo,[]);imageRows.get(rowNo).push(im.imageId);}}catch(e){}
    totalImageAnchors+=sheetImageCount;let sheetItems=0;let pendingNotes=[];
    for(let rn=headerRow+1;rn<=(ws.rowCount||0);rn++){
-    const row=ws.getRow(rn),vals=headers.map((h,i)=>excelCellText(row.getCell(i+1).value));
+    const row=ws.getRow(rn),cv=c=>(c.isMerged&&c.master&&c.master.address!==c.address)?null:c.value,vals=headers.map((h,i)=>excelCellText(cv(row.getCell(i+1))));
     const get=k=>idx[k]>=0?vals[idx[k]]||'':'';
-    const code=get('code'),brand=get('brand'),desc=get('desc')|| (isAC?brand:''),qtyRaw=idx.qty>=0?row.getCell(idx.qty+1).value:'';
+    const code=get('code'),brand=get('brand'),desc=get('desc')|| (isAC?brand:''),qtyRaw=idx.qty>=0?cv(row.getCell(idx.qty+1)):'';
     const candidate=!!(code||desc||brand||excelCellText(qtyRaw)||get('indoor')||get('outdoor'));
     if(!candidate)continue;totalCandidates++;
     let description=String(desc||'').trim();
@@ -451,7 +451,7 @@ if(!description){manualReview++;continue;}
     const sourceRowRaw=get('sourceRow'),sourceRow=sourceRowRaw!==''?(parseInt(sourceRowRaw,10)||rn):rn;
     const categoryName=isAC?'AC & Equipment':(get('category')||sourceSheet);
     const q=importQuantity(qtyRaw);if(!q.valid)invalidQty++;
-    const price=importNumber(idx.price>=0?row.getCell(idx.price+1).value:null),total=importNumber(idx.total>=0?row.getCell(idx.total+1).value:null);
+    const price=importNumber(idx.price>=0?cv(row.getCell(idx.price+1)):null),total=importNumber(idx.total>=0?cv(row.getCell(idx.total+1)):null);
     const custom={};
     const mapped=new Set(Object.values(idx).filter(x=>x>=0));
     for(let c=0;c<headers.length;c++){
@@ -468,7 +468,7 @@ if(!description){manualReview++;continue;}
     const ids=imageRows.get(rn)||[];if(ids.length)photoCandidates++;
     if(!String(code||'').trim())missingCodes++;
     const appId=get('id');
-    const purchaseDateRaw=idx.purchaseDate>=0?row.getCell(idx.purchaseDate+1).value:null;
+    const purchaseDateRaw=idx.purchaseDate>=0?cv(row.getCell(idx.purchaseDate+1)):null;
     const purchaseDate=importDate(purchaseDateRaw);
     if(purchaseDate!==null&&!/^\d{4}-\d{2}-\d{2}$/.test(purchaseDate))invalidPurchaseDates++;
     staged.push({id:null,application_item_id:appId||null,item_code:String(code||'').trim(),category_name:categoryName,description,
