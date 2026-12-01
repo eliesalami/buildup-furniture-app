@@ -2028,3 +2028,38 @@ renderProjects = function () {
     }catch(e){toast('Backup failed: '+(e.message||String(e)));return false;}
   };
 })();
+
+;(function(){
+  if(window.__tfExportProgress)return;window.__tfExportProgress=true;
+  const orig=window.exportCatalogue;if(typeof orig!=='function')return;
+  window.exportCatalogue=async function(){
+    if(window.__tfExporting)return;window.__tfExporting=true;
+    const t0=Date.now();let started=0,done=0,lastChange=Date.now();
+    const ov=document.createElement('div');ov.id='tfExportOverlay';
+    ov.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;font-family:inherit';
+    ov.innerHTML='<style>@keyframes tfspin{to{transform:rotate(360deg)}}@keyframes tfbar{0%{margin-left:-40%}100%{margin-left:100%}}</style><div style="background:#15191b;border:1px solid #3a4146;border-radius:12px;padding:26px 30px;min-width:300px;max-width:90vw;text-align:center;color:#e8edf0"><div style="width:38px;height:38px;margin:0 auto 14px;border:4px solid #3a4146;border-top-color:#f5b400;border-radius:50%;animation:tfspin 1s linear infinite"></div><div style="font-size:16px;font-weight:700;margin-bottom:6px">Exporting catalogue to Excel</div><div id="tfExpStage" style="font-size:13px;color:#d8dee2;margin-bottom:4px">Reading catalogue records…</div><div id="tfExpTime" style="font-size:12px;color:#9aa5ab;margin-bottom:12px">Elapsed 0:00</div><div style="height:6px;background:#2a2f33;border-radius:3px;overflow:hidden"><div style="width:40%;height:100%;background:#f5b400;border-radius:3px;animation:tfbar 1.4s ease-in-out infinite"></div></div><div style="font-size:11px;color:#9aa5ab;margin-top:12px">Please keep this tab open. The file downloads automatically when finished.</div></div>';
+    document.body.appendChild(ov);
+    const stage=ov.querySelector('#tfExpStage'),time=ov.querySelector('#tfExpTime');
+    const tick=setInterval(()=>{
+      const s=Math.floor((Date.now()-t0)/1000);time.textContent='Elapsed '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+      if(!started)stage.textContent='Reading catalogue records…';
+      else if(done<started||Date.now()-lastChange<4000)stage.textContent='Downloading photos… '+done.toLocaleString()+' done';
+      else stage.textContent='Building the Excel file… ('+done.toLocaleString()+' photos embedded)';
+    },500);
+    let restore=null;
+    try{
+      const st=(typeof sb!=='undefined'&&sb&&sb.storage)?sb.storage:null;
+      if(st&&typeof st.from==='function'){
+        const of=st.from.bind(st);
+        st.from=function(b){const o=of(b);if(o&&typeof o.download==='function'){const d=o.download.bind(o);o.download=function(){started++;lastChange=Date.now();const p=d.apply(null,arguments);Promise.resolve(p).then(()=>{done++;lastChange=Date.now();},()=>{done++;lastChange=Date.now();});return p;};}return o;};
+        restore=()=>{try{st.from=of;}catch(e){}};
+      }
+    }catch(e){}
+    try{return await orig.apply(this,arguments);}
+    finally{
+      clearInterval(tick);if(restore)restore();
+      stage.textContent='Finished. Your file is downloading.';
+      setTimeout(()=>{try{ov.remove();}catch(e){}window.__tfExporting=false;},1200);
+    }
+  };
+})();
