@@ -1337,7 +1337,7 @@ renderProjects = function () {
     if(error)throw error;
     role=p.role;
     $('excelImportBtn').style.display=role==='owner'?'':'none';
-    if(!['owner','project_manager'].includes(role))throw Error('Your account does not have an authorized role.');
+    if(!['owner','manager','project_manager'].includes(role))throw Error('Your account does not have an authorized role.');
     $('auth').classList.add('hidden');
     $('app').classList.add('hidden');
     $('userLabel').textContent=u.email+' · '+role.replace('_',' ');
