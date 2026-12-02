@@ -2301,3 +2301,13 @@ renderProjects = function () {
   st.textContent='#toastRoot .toast,.toast{background:#FFF3B0 !important;color:#5C4400 !important;border:1px solid #E8C93A !important;border-radius:10px !important;box-shadow:0 6px 18px rgba(92,68,0,.25) !important;font-weight:600 !important}';
   (document.head||document.documentElement).appendChild(st);
 })();
+
+/* ===== Fix: Resume Project must be allowed to open the catalogue ===== */
+(function(){
+  document.addEventListener('click',function(ev){
+    var t=ev.target&&ev.target.closest?ev.target.closest('#tfResumeDraftBtn'):null;
+    if(!t||typeof window.__tfSetAllowNav!=='function')return;
+    window.__tfSetAllowNav(true);
+    setTimeout(function(){window.__tfSetAllowNav(false)},2500);
+  },true);
+})();
