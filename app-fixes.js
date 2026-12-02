@@ -2206,7 +2206,7 @@ renderProjects = function () {
     var cells=[];
     tbl.querySelectorAll('tbody tr').forEach(function(tr){
       var btn=tr.querySelector('button[onclick*="loadProject"]');if(!btn)return;
-      var m=(btn.getAttribute('onclick')||'').match(/'([^']+)'/);if(!m)return;var id=m[1];
+      var m=(btn.getAttribute('onclick')||'').match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/);if(!m)return;var id=m[0];
       var tds=tr.querySelectorAll('td'),lastTd=tds[tds.length-1];
       var td=document.createElement('td');td.className='tfx-items';td.textContent='…';lastTd.parentNode.insertBefore(td,lastTd);
       cells.push({id:id,td:td});
