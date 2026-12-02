@@ -2141,3 +2141,39 @@ renderProjects = function () {
   var os=window.openSelection;
   if(typeof os==='function')window.openSelection=function(){var r=os.apply(this,arguments);try{var s=$('projectSelect');attach(s&&s.value)}catch(e){console.warn(e)}return r};
 })();
+
+/* ===== Additional items in the delivery list Excel — PREVIEW ===== */
+(function(){
+  async function patch(bytes,extras){
+    var z=await JSZip.loadAsync(bytes);var f=z.file('xl/worksheets/sheet1.xml');if(!f)return bytes;
+    var sh=await f.async('string');
+    var idx=sh.indexOf('REQUESTED BY');if(idx<0)return bytes;
+    var rs=sh.lastIndexOf('<row ',idx);var R=+(sh.slice(rs).match(/<row r=['"](\d+)/)[1]);var F=R-1;if(F<2)return bytes;
+    var k=extras.length+1;
+    sh=sh.replace(/<row r=(['"])(\d+)\1/g,function(s,q,n){return +n>=F?'<row r='+q+(+n+k)+q:s})
+         .replace(/<c r=(['"])([A-Z]+)(\d+)\1/g,function(s,q,c,n){return +n>=F?'<c r='+q+c+(+n+k)+q:s})
+         .replace(/<mergeCell ref=(['"])([A-Z]+)(\d+):([A-Z]+)(\d+)\1/g,function(s,q,a,b,c,d){return '<mergeCell ref='+q+a+(+b>=F?+b+k:b)+':'+c+(+d>=F?+d+k:d)+q});
+    function t(ref,s,v){return v===''||v==null?"<c r='"+ref+"' s='"+s+"'/>":"<c r='"+ref+"' s='"+s+"' t='inlineStr'><is><t xml:space='preserve'>"+esc(v)+"</t></is></c>"}
+    function n(ref,s,v){return "<c r='"+ref+"' s='"+s+"'><v>"+Number(v)+"</v></c>"}
+    var rows="<row r='"+F+"' spans='1:7' ht='18' customHeight='1'>"+t('A'+F,8,'ADDITIONAL ITEMS (NOT IN CATALOGUE)')+['B','C','D','E','F','G'].map(function(c){return "<c r='"+c+F+"' s='9'/>"}).join('')+"</row>";
+    extras.forEach(function(x,i){var r=F+1+i;rows+="<row r='"+r+"' spans='1:7' ht='24' customHeight='1'>"+n('A'+r,2,i+1)+t('B'+r,2,'')+t('C'+r,3,x.name)+n('D'+r,11,x.qty)+t('E'+r,11,String(x.unit||'').toUpperCase())+t('F'+r,2,'')+t('G'+r,3,x.remark||'')+"</row>"});
+    var at=sh.search(new RegExp("<row r=['\"]"+(F+k)+"['\"]"));if(at<0)return bytes;
+    sh=sh.slice(0,at)+rows+sh.slice(at);
+    sh=sh.replace('</mergeCells>',"<mergeCell ref='A"+F+":G"+F+"'/></mergeCells>").replace(/<mergeCells count=(['"])(\d+)\1/,function(s,q,c){return '<mergeCells count='+q+(+c+1)+q});
+    sh=sh.replace(/(<dimension ref=['"][A-Z]+\d+:[A-Z]+)(\d+)/,function(s,a,b){return a+(+b+k)});
+    z.file('xl/worksheets/sheet1.xml',sh);
+    var wf=z.file('xl/workbook.xml');if(wf){var wb=await wf.async('string');wb=wb.replace(/(Print_Area[^>]*>[^<]*\$G\$)(\d+)/,function(s,a,b){return a+(+b+k)});z.file('xl/workbook.xml',wb)}
+    return await z.generateAsync({type:'uint8array',compression:'DEFLATE'});
+  }
+  function ensure(){
+    var cur=window.buildDeliveryOrderBlob;
+    if(typeof cur!=='function'||cur.__tfx)return;
+    var w=async function(pid){
+      var out=await cur.apply(this,arguments);
+      try{var ex=await window.tfLoadExtraItems(pid);if(ex.length&&typeof JSZip!=='undefined')return await patch(out,ex)}catch(e){console.warn('Additional items not added to Excel',e)}
+      return out;
+    };
+    w.__tfx=true;window.buildDeliveryOrderBlob=w;
+  }
+  ensure();var n=0,iv=setInterval(function(){ensure();if(++n>40)clearInterval(iv)},500);
+})();
