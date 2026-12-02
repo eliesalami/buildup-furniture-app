@@ -2079,3 +2079,65 @@ renderProjects = function () {
     }catch(e){toast(e.message||String(e));}
   };
 })();
+
+/* ===== Additional items (non-catalogue items per project) — PREVIEW ===== */
+(function(){
+  if(window.__tfExtrasLoaded)return;window.__tfExtrasLoaded=true;
+  var QUICK=['Tissue','Garbage bags','Cleaning supplies','Paper towels','Water bottles','Extension cord','Cable ties','Tape','Gloves','Batteries','Cups','Hand soap'];
+  var UNITS=['pcs','box','pack','roll','set','bag','bottle'];
+  async function load(pid){var r=await sb.from('project_extra_items').select('*').eq('project_id',pid).order('created_at');if(r.error)throw r.error;return r.data||[]}
+  window.tfLoadExtraItems=load;
+  function html(pid){
+    return '<div class="tfx" data-pid="'+esc(pid)+'" style="margin-top:14px;border-top:1px solid #ddd;padding-top:12px">'+
+    '<h3 style="margin:0 0 4px">Additional items</h3>'+
+    '<p class="muted" style="margin:0 0 8px">Items not in the furniture catalogue (tissue, garbage bags…). Saved straight away, no stock check.</p>'+
+    '<div class="tfx-list muted">Loading…</div>'+
+    '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center">'+
+    '<input class="tfx-name" list="tfxQuick" placeholder="Item name" style="flex:2;min-width:140px">'+
+    '<input class="tfx-qty" type="number" min="1" value="1" style="width:70px">'+
+    '<select class="tfx-unit">'+UNITS.map(function(u){return '<option>'+u+'</option>'}).join('')+'</select>'+
+    '<input class="tfx-rem" placeholder="Remark (optional)" style="flex:2;min-width:120px">'+
+    '<button class="primary tfx-add" type="button">Add</button></div>'+
+    '<datalist id="tfxQuick">'+QUICK.map(function(q){return '<option value="'+esc(q)+'">'}).join('')+'</datalist></div>';
+  }
+  async function refresh(box){
+    var pid=box.dataset.pid,list=box.querySelector('.tfx-list');
+    try{
+      var rows=await load(pid);
+      list.className='tfx-list';
+      list.innerHTML=rows.length?'<table style="width:100%;min-width:0"><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Remark</th><th></th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td>'+esc(r.name)+'</td><td>'+esc(r.qty)+'</td><td>'+esc(r.unit||'')+'</td><td>'+esc(r.remark||'')+'</td><td><button type="button" class="tfx-del" data-id="'+esc(r.id)+'">Remove</button></td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No additional items yet.</span>';
+    }catch(e){list.textContent='Could not load additional items: '+(e.message||e)}
+  }
+  function wire(box){
+    box.addEventListener('click',async function(ev){
+      var t=ev.target;
+      if(t.classList.contains('tfx-add')){
+        var name=box.querySelector('.tfx-name').value.trim(),qty=Number(box.querySelector('.tfx-qty').value);
+        if(!name){toast('Enter an item name');return}
+        if(!(qty>0)){toast('Enter a quantity');return}
+        t.disabled=true;
+        var r=await sb.from('project_extra_items').insert({project_id:box.dataset.pid,name:name,qty:qty,unit:box.querySelector('.tfx-unit').value,remark:box.querySelector('.tfx-rem').value.trim()||null});
+        t.disabled=false;
+        if(r.error){toast('Could not add: '+r.error.message);return}
+        box.querySelector('.tfx-name').value='';box.querySelector('.tfx-rem').value='';box.querySelector('.tfx-qty').value=1;
+        refresh(box);
+      }else if(t.classList.contains('tfx-del')){
+        t.disabled=true;
+        var d=await sb.from('project_extra_items').delete().eq('id',t.dataset.id);
+        if(d.error){toast('Could not remove: '+d.error.message);t.disabled=false;return}
+        refresh(box);
+      }
+    });
+    refresh(box);
+  }
+  function attach(pid){
+    if(!pid)return;
+    var mb=document.querySelector('#modalRoot .modalbox');if(!mb||mb.querySelector('.tfx'))return;
+    var d=document.createElement('div');d.innerHTML=html(pid);var box=d.firstChild;
+    mb.insertBefore(box,mb.lastElementChild);wire(box);
+  }
+  var vpd=window.viewProjectDetails;
+  if(typeof vpd==='function')window.viewProjectDetails=function(id){var r=vpd.apply(this,arguments);try{attach(id)}catch(e){console.warn(e)}return r};
+  var os=window.openSelection;
+  if(typeof os==='function')window.openSelection=function(){var r=os.apply(this,arguments);try{var s=$('projectSelect');attach(s&&s.value)}catch(e){console.warn(e)}return r};
+})();
