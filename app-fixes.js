@@ -203,7 +203,7 @@ continueToCatalogue=function(){tfContinueToCatalogueBase();if(prototypeProjectDe
 const tfLoadProjectBase=loadProject;
 loadProject=function(id){tfLoadProjectBase(id);tfSelectionContextActive=!!projects.find(p=>p.id===id);renderItems();};
 const tfPickBase=pick;
-pick=function(id){if(!tfSelectionContextActive){toast('Please create a new project or select an existing project before choosing furniture.');navDashboard();return;}return tfPickBase(id);};
+pick=function(id){if(!tfSelectionContextActive){toast('Please create a new project or select an existing project before choosing furniture.');return;}return tfPickBase(id);};
 const tfRenderItemsBase=renderItems;
 renderItems=function(){tfRenderItemsBase();const hint=$('tf-catalog-project-hint');if(hint){if(!tfSelectionContextActive){hint.textContent='To select furniture, first create a new project or select an existing project.';hint.style.display='inline-flex';document.querySelectorAll('#items button[onclick^="pick("]').forEach(b=>{b.disabled=true;b.title='Create or select a project first';});}else{hint.style.display='none';hint.textContent='';}}};
 const tfClearProjectBase=clearProject;
@@ -2232,20 +2232,64 @@ renderProjects = function () {
   var t=null;new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=null;enhance()},50)}).observe(document.documentElement,{childList:true,subtree:true});
 })();
 
-/* ===== Ask for confirmation before adding / replacing furniture photos — PREVIEW ===== */
+/* ===== Photos in the item Edit window wait for "Save Changes" — PREVIEW ===== */
 (function(){
-  function wrap(name,msg){
-    var b=window[name];if(typeof b!=='function'||b.__tfc)return;
-    var w=function(id,input){
-      var f=input&&input.files?Array.prototype.slice.call(input.files):[];
-      if(f.length){
-        var names=f.map(function(x){return x.name}).join(', ');
-        if(!confirm(msg(f.length)+'\n\n'+names)){try{input.value=''}catch(e){}return}
-      }
-      return b.apply(this,arguments);
-    };
-    w.__tfc=true;window[name]=w;
+  var P={id:null,adds:[],replace:null};
+  var origAdd=window.tfAddFurniturePhotos,origReplace=window.tfReplaceMainFurniturePhoto;
+  function reset(){P.adds.forEach(function(x){try{URL.revokeObjectURL(x.url)}catch(e){}});if(P.replace){try{URL.revokeObjectURL(P.replace.url)}catch(e){}}P={id:null,adds:[],replace:null};render()}
+  function canManage(){return role==='owner'||role==='manager'}
+  function render(){
+    var form=document.getElementById('editFurnitureInfoForm');
+    var host=document.getElementById('tfPendingPhotos');
+    if(!form){if(host)host.remove();return}
+    var box=document.querySelector('#modalRoot .modalbox');if(!box)return;
+    if(!host){
+      host=document.createElement('div');host.id='tfPendingPhotos';
+      var g=box.querySelector('.tf-photo-gallery');
+      if(g)g.insertAdjacentElement('afterend',host);else form.insertAdjacentElement('beforebegin',host);
+    }
+    var items=[];
+    if(P.replace)items.push({kind:'r',i:0,url:P.replace.url,label:'New main photo'});
+    P.adds.forEach(function(x,i){items.push({kind:'a',i:i,url:x.url,label:'New photo'})});
+    if(!items.length){host.innerHTML='';return}
+    host.innerHTML='<div style="border:1px dashed #F15A24;border-radius:8px;padding:8px;margin:8px 0"><b>Photos waiting to be saved</b><div class="muted small">Press Save Changes to add them, or Cancel to discard.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">'+
+      items.map(function(x){return '<div style="text-align:center"><img src="'+x.url+'" style="width:84px;height:84px;object-fit:cover;border-radius:6px;display:block"><div class="muted small">'+x.label+'</div><button type="button" onclick="tfRemovePending(\''+x.kind+'\','+x.i+')">Remove</button></div>'}).join('')+'</div></div>';
   }
-  wrap('tfAddFurniturePhotos',function(n){return 'Add '+n+' new photo'+(n>1?'s':'')+' to this item?'});
-  wrap('tfReplaceMainFurniturePhoto',function(){return 'Replace the main photo of this item with the selected file?'});
+  window.tfRemovePending=function(kind,i){
+    if(kind==='r'&&P.replace){try{URL.revokeObjectURL(P.replace.url)}catch(e){}P.replace=null}
+    else if(kind==='a'&&P.adds[i]){try{URL.revokeObjectURL(P.adds[i].url)}catch(e){}P.adds.splice(i,1)}
+    render();
+  };
+  function stage(id,input,single){
+    if(!canManage()){toast('Only the Owner can manage furniture photos.');return}
+    var files=Array.from((input&&input.files)||[]);if(!files.length)return;
+    try{input.value=''}catch(e){}
+    if(files.some(function(f){return !f.type||f.type.indexOf('image/')!==0})){toast('Please select image files only.');return}
+    if(P.id!==id){reset();P.id=id}
+    if(single){if(P.replace){try{URL.revokeObjectURL(P.replace.url)}catch(e){}}P.replace={file:files[0],url:URL.createObjectURL(files[0])}}
+    else files.forEach(function(f){P.adds.push({file:f,url:URL.createObjectURL(f)})});
+    render();
+  }
+  if(typeof origAdd==='function')window.tfAddFurniturePhotos=function(id,input){stage(id,input,false)};
+  if(typeof origReplace==='function')window.tfReplaceMainFurniturePhoto=function(id,input){stage(id,input,true)};
+  var baseEdit=window.editFurnitureInfo;
+  if(typeof baseEdit==='function')window.editFurnitureInfo=function(id){if(P.id)reset();return baseEdit.apply(this,arguments)};
+  var baseMore=window.moreInfo;
+  if(typeof baseMore==='function')window.moreInfo=function(id){if(P.id===id&&document.getElementById('editFurnitureInfoForm'))reset();return baseMore.apply(this,arguments)};
+  var baseSave=window.saveFurnitureInfo;
+  if(typeof baseSave==='function')window.saveFurnitureInfo=async function(id){
+    var pend=(P.id===id&&(P.adds.length||P.replace))?{adds:P.adds.slice(),replace:P.replace}:null;
+    var r=await baseSave.apply(this,arguments);
+    if(pend&&!document.getElementById('editFurnitureInfoForm')){
+      P={id:null,adds:[],replace:null};
+      try{
+        if(pend.replace&&typeof origReplace==='function')await origReplace(id,{files:[pend.replace.file],value:''});
+        if(pend.adds.length&&typeof origAdd==='function')await origAdd(id,{files:pend.adds.map(function(x){return x.file}),value:''});
+      }finally{
+        pend.adds.forEach(function(x){try{URL.revokeObjectURL(x.url)}catch(e){}});
+        if(pend.replace){try{URL.revokeObjectURL(pend.replace.url)}catch(e){}}
+      }
+    }
+    return r;
+  };
 })();
