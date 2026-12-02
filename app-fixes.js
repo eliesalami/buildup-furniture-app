@@ -2293,3 +2293,11 @@ renderProjects = function () {
     return r;
   };
 })();
+
+/* ===== Messages (toasts) in light yellow with dark amber text — PREVIEW ===== */
+(function(){
+  if(document.getElementById('tfToastStyle'))return;
+  var st=document.createElement('style');st.id='tfToastStyle';
+  st.textContent='#toastRoot .toast,.toast{background:#FFF3B0 !important;color:#5C4400 !important;border:1px solid #E8C93A !important;border-radius:10px !important;box-shadow:0 6px 18px rgba(92,68,0,.25) !important;font-weight:600 !important}';
+  (document.head||document.documentElement).appendChild(st);
+})();
