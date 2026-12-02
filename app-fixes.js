@@ -1893,7 +1893,7 @@ renderProjects = function () {
   });
   pageObserver.observe(document.documentElement,{attributes:true,attributeFilter:['class','style'],childList:true,subtree:true});
   document.addEventListener('focusin',function(){if(activeWork())pushGuard();},true);
-  window.__tfActiveWork=function(){return activeWork()};window.__tfAllowNav=function(){return allowNavigation};window.addEventListener('popstate',function(event){
+  window.__tfActiveWork=function(){return activeWork()};window.__tfAllowNav=function(){return allowNavigation};window.__tfSetAllowNav=function(v){allowNavigation=!!v};window.addEventListener('popstate',function(event){
     if(!activeWork()||allowNavigation)return;
     event.stopImmediatePropagation();
     event.stopPropagation();
@@ -2174,6 +2174,22 @@ renderProjects = function () {
       return out;
     };
     w.__tfx=true;window.buildDeliveryOrderBlob=w;
+  }
+  ensure();var n=0,iv=setInterval(function(){ensure();if(++n>40)clearInterval(iv)},500);
+})();
+
+/* ===== Fix: opening a project to edit must not trigger the "unfinished work" guard — PREVIEW ===== */
+(function(){
+  function ensure(){
+    var cur=window.loadProject;
+    if(typeof cur!=='function'||cur.__tfEdit||typeof window.__tfSetAllowNav!=='function')return;
+    var w=async function(){
+      if(window.__tfActiveWork&&window.__tfActiveWork())return cur.apply(this,arguments);
+      window.__tfSetAllowNav(true);
+      try{return await cur.apply(this,arguments)}
+      finally{setTimeout(function(){window.__tfSetAllowNav(false)},1200)}
+    };
+    w.__tfEdit=true;window.loadProject=w;
   }
   ensure();var n=0,iv=setInterval(function(){ensure();if(++n>40)clearInterval(iv)},500);
 })();
