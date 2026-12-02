@@ -2311,3 +2311,13 @@ renderProjects = function () {
     setTimeout(function(){window.__tfSetAllowNav(false)},2500);
   },true);
 })();
+
+/* ===== Install as an app (home screen / desktop icon) ===== */
+(function(){
+  try{
+    var h=document.head||document.documentElement;
+    if(!document.querySelector('link[rel="manifest"]')){var l=document.createElement('link');l.rel='manifest';l.href='/manifest.webmanifest';h.appendChild(l)}
+    function meta(n,c){if(document.querySelector('meta[name="'+n+'"]'))return;var m=document.createElement('meta');m.name=n;m.content=c;h.appendChild(m)}
+    meta('mobile-web-app-capable','yes');meta('apple-mobile-web-app-capable','yes');meta('apple-mobile-web-app-title','buildup');meta('apple-mobile-web-app-status-bar-style','black-translucent');
+  }catch(e){console.warn('Install tags skipped',e)}
+})();

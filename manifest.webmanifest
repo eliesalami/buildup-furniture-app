@@ -1,0 +1,24 @@
+{
+  "name": "buildup Furniture Catalogue",
+  "short_name": "buildup",
+  "description": "Furniture catalogue and project selection portal",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#15191b",
+  "theme_color": "#15191b",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
