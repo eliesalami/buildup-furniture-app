@@ -2137,7 +2137,7 @@ renderProjects = function () {
     mb.insertBefore(box,mb.lastElementChild);wire(box);
   }
   var vpd=window.viewProjectDetails;
-  if(typeof vpd==='function')window.viewProjectDetails=function(id){var r=vpd.apply(this,arguments);try{attach(id)}catch(e){console.warn(e)}return r};
+
   var os=window.openSelection;
   if(typeof os==='function')window.openSelection=function(){var r=os.apply(this,arguments);try{var s=$('projectSelect');attach(s&&s.value)}catch(e){console.warn(e)}return r};
 })();
@@ -2227,7 +2227,7 @@ renderProjects = function () {
       (rows.length?'<table style="width:100%;min-width:0"><thead><tr><th>Item</th><th>Qty</th></tr></thead><tbody>'+rows.map(function(l){return '<tr><td><b>'+esc(l.item_code)+'</b> '+esc(l.description||'')+'</td><td>'+esc(l.quantity)+'</td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No furniture booked.</span>')+
       '<h3 style="margin:14px 0 6px">Additional items ('+ex.length+')</h3>'+
       (ex.length?'<table style="width:100%;min-width:0"><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Remark</th></tr></thead><tbody>'+ex.map(function(r){return '<tr><td>'+esc(r.name)+'</td><td>'+esc(r.qty)+'</td><td>'+esc(r.unit||'')+'</td><td>'+esc(r.remark||'')+'</td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No additional items.</span>');
-    modal('Project details · '+esc(p.project_name),'<div style="max-height:60vh;overflow:auto">'+body+'</div>','<button onclick="closeModal()">Close</button><button onclick="closeModal();viewProjectDetails(\''+id+'\')">Edit additional items</button><button class="primary" onclick="exportProjectOrder(\''+id+'\')">Export Form</button>');
+    modal('Project details · '+esc(p.project_name),'<div style="max-height:60vh;overflow:auto">'+body+'</div>','<button onclick="closeModal()">Close</button><button class="primary" onclick="exportProjectOrder(\''+id+'\')">Export Form</button>');
   };
   var t=null;new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=null;enhance()},50)}).observe(document.documentElement,{childList:true,subtree:true});
 })();
