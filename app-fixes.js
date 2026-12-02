@@ -2193,3 +2193,41 @@ renderProjects = function () {
   }
   ensure();var n=0,iv=setInterval(function(){ensure();if(++n>40)clearInterval(iv)},500);
 })();
+
+/* ===== Projects list: item counts + Details button — PREVIEW ===== */
+(function(){
+  function furn(id){var pcs=0,n=0;try{bookings.filter(function(b){return b.project_id===id&&b.status!=='cancelled'}).forEach(function(b){bl(b.id).forEach(function(l){pcs+=Number(l.quantity)||0;n++})})}catch(e){}return {pcs:pcs,n:n}}
+  async function extraCounts(){var r=await sb.from('project_extra_items').select('project_id');var c={};(r.data||[]).forEach(function(x){c[x.project_id]=(c[x.project_id]||0)+1});return c}
+  async function enhance(){
+    var host=document.getElementById('projectsTable');if(!host)return;
+    var tbl=host.querySelector('table');if(!tbl||tbl.dataset.tfxi)return;tbl.dataset.tfxi='1';
+    var ths=tbl.querySelectorAll('thead th');if(!ths.length)return;
+    var lastTh=ths[ths.length-1],th=document.createElement('th');th.textContent='Items';lastTh.parentNode.insertBefore(th,lastTh);
+    var cells=[];
+    tbl.querySelectorAll('tbody tr').forEach(function(tr){
+      var btn=tr.querySelector('button[onclick*="loadProject"]');if(!btn)return;
+      var m=(btn.getAttribute('onclick')||'').match(/'([^']+)'/);if(!m)return;var id=m[1];
+      var tds=tr.querySelectorAll('td'),lastTd=tds[tds.length-1];
+      var td=document.createElement('td');td.className='tfx-items';td.textContent='…';lastTd.parentNode.insertBefore(td,lastTd);
+      cells.push({id:id,td:td});
+      var row=lastTd.querySelector('.row')||lastTd;
+      var d=document.createElement('button');d.type='button';d.textContent='Details';d.onclick=function(){window.tfProjectDetails(id)};
+      row.insertBefore(d,row.firstChild);
+    });
+    var c={};try{c=await extraCounts()}catch(e){}
+    cells.forEach(function(x){var f=furn(x.id);x.td.innerHTML='<b>'+f.pcs+'</b> furniture<br><b>'+(c[x.id]||0)+'</b> additional';x.td.title=f.n+' furniture items, '+(c[x.id]||0)+' additional items'});
+  }
+  window.tfProjectDetails=async function(id){
+    var p=projects.find(function(x){return x.id===id});if(!p)return;
+    var rows=[];bookings.filter(function(b){return b.project_id===id&&b.status!=='cancelled'}).forEach(function(b){bl(b.id).forEach(function(l){rows.push(l)})});
+    var ex=[];try{ex=await window.tfLoadExtraItems(id)}catch(e){}
+    var f=furn(id);
+    var body='<p class="muted">'+esc(p.client_name||'')+' · '+esc(p.start_date||'')+' → '+esc(p.end_date||'')+'</p>'+
+      '<h3 style="margin:10px 0 6px">Furniture ('+f.pcs+' pieces, '+f.n+' items)</h3>'+
+      (rows.length?'<table style="width:100%;min-width:0"><thead><tr><th>Item</th><th>Qty</th></tr></thead><tbody>'+rows.map(function(l){return '<tr><td><b>'+esc(l.item_code)+'</b> '+esc(l.description||'')+'</td><td>'+esc(l.quantity)+'</td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No furniture booked.</span>')+
+      '<h3 style="margin:14px 0 6px">Additional items ('+ex.length+')</h3>'+
+      (ex.length?'<table style="width:100%;min-width:0"><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Remark</th></tr></thead><tbody>'+ex.map(function(r){return '<tr><td>'+esc(r.name)+'</td><td>'+esc(r.qty)+'</td><td>'+esc(r.unit||'')+'</td><td>'+esc(r.remark||'')+'</td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No additional items.</span>');
+    modal('Project details · '+esc(p.project_name),'<div style="max-height:60vh;overflow:auto">'+body+'</div>','<button onclick="closeModal()">Close</button><button onclick="closeModal();viewProjectDetails(\''+id+'\')">Edit additional items</button><button class="primary" onclick="exportProjectOrder(\''+id+'\')">Export Form</button>');
+  };
+  var t=null;new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=null;enhance()},50)}).observe(document.documentElement,{childList:true,subtree:true});
+})();
