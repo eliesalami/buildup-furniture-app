@@ -2231,3 +2231,21 @@ renderProjects = function () {
   };
   var t=null;new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=null;enhance()},50)}).observe(document.documentElement,{childList:true,subtree:true});
 })();
+
+/* ===== Ask for confirmation before adding / replacing furniture photos — PREVIEW ===== */
+(function(){
+  function wrap(name,msg){
+    var b=window[name];if(typeof b!=='function'||b.__tfc)return;
+    var w=function(id,input){
+      var f=input&&input.files?Array.prototype.slice.call(input.files):[];
+      if(f.length){
+        var names=f.map(function(x){return x.name}).join(', ');
+        if(!confirm(msg(f.length)+'\n\n'+names)){try{input.value=''}catch(e){}return}
+      }
+      return b.apply(this,arguments);
+    };
+    w.__tfc=true;window[name]=w;
+  }
+  wrap('tfAddFurniturePhotos',function(n){return 'Add '+n+' new photo'+(n>1?'s':'')+' to this item?'});
+  wrap('tfReplaceMainFurniturePhoto',function(){return 'Replace the main photo of this item with the selected file?'});
+})();
