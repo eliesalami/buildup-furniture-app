@@ -2080,51 +2080,123 @@ renderProjects = function () {
   };
 })();
 
-/* ===== Additional items (non-catalogue items per project) — PREVIEW ===== */
+/* ===== Additional items (non-catalogue items per project), with optional photo ===== */
 (function(){
   if(window.__tfExtrasLoaded)return;window.__tfExtrasLoaded=true;
+  var BUCKET='project-extra-photos';
   var QUICK=['Tissue','Garbage bags','Cleaning supplies','Paper towels','Water bottles','Extension cord','Cable ties','Tape','Gloves','Batteries','Cups','Hand soap'];
   var UNITS=['pcs','box','pack','roll','set','bag','bottle'];
   async function load(pid){var r=await sb.from('project_extra_items').select('*').eq('project_id',pid).order('created_at');if(r.error)throw r.error;return r.data||[]}
   window.tfLoadExtraItems=load;
+  window.tfExtraPhotoUrls=async function(rows){
+    var paths=rows.filter(function(r){return r.photo_path}).map(function(r){return r.photo_path});
+    if(!paths.length)return rows;
+    var r=await sb.storage.from(BUCKET).createSignedUrls(paths,3600);
+    (r.data||[]).forEach(function(x){if(x.signedUrl)rows.forEach(function(row){if(row.photo_path===x.path)row.__url=x.signedUrl})});
+    return rows;
+  };
+  window.tfOpenExtraPhoto=function(u){window.open(u,'_blank','noopener')};
+  async function prep(file){
+    if(!file.type||file.type.indexOf('image/')!==0)throw new Error('Please choose an image file.');
+    try{
+      var bmp=await createImageBitmap(file);var sc=Math.min(1,1200/Math.max(bmp.width,bmp.height));
+      var w=Math.max(1,Math.round(bmp.width*sc)),h=Math.max(1,Math.round(bmp.height*sc));
+      var cv=document.createElement('canvas');cv.width=w;cv.height=h;var cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,w,h);cx.drawImage(bmp,0,0,w,h);
+      var b=await new Promise(function(ok){cv.toBlob(ok,'image/jpeg',0.85)});
+      if(b)return b;
+    }catch(e){}
+    return file;
+  }
   function html(pid){
     return '<div class="tfx" data-pid="'+esc(pid)+'" style="margin-top:14px;border-top:1px solid #ddd;padding-top:12px">'+
     '<h3 style="margin:0 0 4px">Additional items</h3>'+
-    '<p class="muted" style="margin:0 0 8px">Items not in the furniture catalogue (tissue, garbage bags…). Saved straight away, no stock check.</p>'+
+    '<p class="muted" style="margin:0 0 8px">Items not in the furniture catalogue (rental items, new items, tissue, garbage bags…). Add a photo if you have one. Saved straight away, no stock check.</p>'+
     '<div class="tfx-list muted">Loading…</div>'+
     '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center">'+
-    '<input class="tfx-name" list="tfxQuick" placeholder="Item name" style="flex:2;min-width:140px">'+
+    '<input class="tfx-code" placeholder="Item code (optional)" style="width:140px">'+
+    '<input class="tfx-name" list="tfxQuick" placeholder="Item name / description" style="flex:2;min-width:150px">'+
     '<input class="tfx-qty" type="number" min="1" value="1" style="width:70px">'+
     '<select class="tfx-unit">'+UNITS.map(function(u){return '<option>'+u+'</option>'}).join('')+'</select>'+
-    '<input class="tfx-rem" placeholder="Remark (optional)" style="flex:2;min-width:120px">'+
+    '<input class="tfx-rem" placeholder="Remark (optional)" style="flex:2;min-width:120px"></div>'+
+    '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px;align-items:center">'+
+    '<label class="muted small">Photo (optional)</label><input class="tfx-photo" type="file" accept="image/*" style="max-width:240px">'+
     '<button class="primary tfx-add" type="button">Add</button></div>'+
     '<datalist id="tfxQuick">'+QUICK.map(function(q){return '<option value="'+esc(q)+'">'}).join('')+'</datalist></div>';
   }
   async function refresh(box){
     var pid=box.dataset.pid,list=box.querySelector('.tfx-list');
     try{
-      var rows=await load(pid);
+      var rows=await load(pid);box.__rows=rows;
+      try{await window.tfExtraPhotoUrls(rows)}catch(e){}
       list.className='tfx-list';
-      list.innerHTML=rows.length?'<table style="width:100%;min-width:0"><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Remark</th><th></th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td>'+esc(r.name)+'</td><td>'+esc(r.qty)+'</td><td>'+esc(r.unit||'')+'</td><td>'+esc(r.remark||'')+'</td><td><button type="button" class="tfx-del" data-id="'+esc(r.id)+'">Remove</button></td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No additional items yet.</span>';
+      list.innerHTML=rows.length?'<table style="width:100%;min-width:0"><thead><tr><th>Photo</th><th>Code</th><th>Item</th><th>Qty</th><th>Unit</th><th>Remark</th><th></th></tr></thead><tbody>'+rows.map(function(r){
+        var ph=r.__url?'<img src="'+r.__url+'" style="width:52px;height:52px;object-fit:cover;border-radius:6px;cursor:pointer" onclick="tfOpenExtraPhoto(this.src)">':'<span class="muted">—</span>';
+        return '<tr><td>'+ph+'</td><td>'+esc(r.item_code||'—')+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.qty)+'</td><td>'+esc(r.unit||'')+'</td><td>'+esc(r.remark||'')+'</td><td style="white-space:nowrap"><button type="button" class="tfx-edit" data-id="'+esc(r.id)+'">Edit</button> <button type="button" class="tfx-del" data-id="'+esc(r.id)+'" data-photo="'+esc(r.photo_path||'')+'">Remove</button></td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No additional items yet.</span>';
     }catch(e){list.textContent='Could not load additional items: '+(e.message||e)}
+  }
+
+  function editRow(box,id){
+    var r=(box.__rows||[]).filter(function(x){return String(x.id)===String(id)})[0];if(!r)return;
+    var tr=box.querySelector('button.tfx-edit[data-id="'+id+'"]').closest('tr');
+    var inp='style="width:100%;box-sizing:border-box;min-width:60px"';
+    tr.className='tfx-editing';tr.dataset.id=id;tr.dataset.photo=r.photo_path||'';
+    tr.innerHTML='<td>'+(r.__url?'<img src="'+r.__url+'" style="width:52px;height:52px;object-fit:cover;border-radius:6px"><br><label style="font-size:11px"><input type="checkbox" class="e-rmphoto"> Remove photo</label><br>':'')+'<input type="file" class="e-photo" accept="image/*" style="max-width:110px;font-size:11px"></td>'
+     +'<td><input class="e-code" '+inp+' value="'+esc(r.item_code||'')+'"></td>'
+     +'<td><input class="e-name" '+inp+' value="'+esc(r.name||'')+'"></td>'
+     +'<td><input class="e-qty" type="number" min="0" step="any" style="width:70px" value="'+esc(r.qty)+'"></td>'
+     +'<td><input class="e-unit" style="width:70px" value="'+esc(r.unit||'')+'"></td>'
+     +'<td><input class="e-rem" '+inp+' value="'+esc(r.remark||'')+'"></td>'
+     +'<td style="white-space:nowrap"><button type="button" class="primary tfx-save">Save</button> <button type="button" class="tfx-cancel">Cancel</button></td>';
+  }
+  async function saveRow(box,btn){
+    var tr=btn.closest('tr'),id=tr.dataset.id,old=tr.dataset.photo||'';
+    var name=tr.querySelector('.e-name').value.trim(),qty=Number(tr.querySelector('.e-qty').value);
+    if(!name){toast('Enter an item name');return}
+    if(!(qty>0)){toast('Enter a quantity');return}
+    var fe=tr.querySelector('.e-photo'),file=fe.files&&fe.files[0],rm=tr.querySelector('.e-rmphoto'),removeOld=!!(rm&&rm.checked);
+    var newPath=null,photo=old||null;
+    btn.disabled=true;
+    try{
+      if(file){
+        var blob=await prep(file);
+        newPath=box.dataset.pid+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';
+        var up=await sb.storage.from(BUCKET).upload(newPath,blob,{contentType:'image/jpeg',cacheControl:'3600',upsert:false});
+        if(up.error){newPath=null;throw up.error}
+        photo=newPath;
+      }else if(removeOld){photo=null}
+      var u=await sb.from('project_extra_items').update({item_code:(tr.querySelector('.e-code').value.trim()||null),name:name,qty:qty,unit:tr.querySelector('.e-unit').value.trim()||null,remark:tr.querySelector('.e-rem').value.trim()||null,photo_path:photo}).eq('id',id);
+      if(u.error){if(newPath){await sb.storage.from(BUCKET).remove([newPath])}throw u.error}
+      if(old&&photo!==old){try{await sb.storage.from(BUCKET).remove([old])}catch(e){}}
+      toast('Item updated');refresh(box);
+    }catch(e){toast('Could not save: '+(e.message||e));btn.disabled=false}
   }
   function wire(box){
     box.addEventListener('click',async function(ev){
       var t=ev.target;
       if(t.classList.contains('tfx-add')){
         var name=box.querySelector('.tfx-name').value.trim(),qty=Number(box.querySelector('.tfx-qty').value);
+        var fileEl=box.querySelector('.tfx-photo'),file=fileEl.files&&fileEl.files[0];
         if(!name){toast('Enter an item name');return}
         if(!(qty>0)){toast('Enter a quantity');return}
-        t.disabled=true;
-        var r=await sb.from('project_extra_items').insert({project_id:box.dataset.pid,name:name,qty:qty,unit:box.querySelector('.tfx-unit').value,remark:box.querySelector('.tfx-rem').value.trim()||null});
+        t.disabled=true;var path=null;
+        try{
+          if(file){
+            var blob=await prep(file);
+            path=box.dataset.pid+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';
+            var up=await sb.storage.from(BUCKET).upload(path,blob,{contentType:'image/jpeg',cacheControl:'3600',upsert:false});
+            if(up.error){path=null;throw up.error}
+          }
+          var r=await sb.from('project_extra_items').insert({project_id:box.dataset.pid,item_code:(box.querySelector('.tfx-code').value.trim()||null),name:name,qty:qty,unit:box.querySelector('.tfx-unit').value,remark:box.querySelector('.tfx-rem').value.trim()||null,photo_path:path});
+          if(r.error){if(path){await sb.storage.from(BUCKET).remove([path])}throw r.error}
+          box.querySelector('.tfx-name').value='';box.querySelector('.tfx-code').value='';box.querySelector('.tfx-rem').value='';box.querySelector('.tfx-qty').value=1;fileEl.value='';
+          refresh(box);
+        }catch(e){toast('Could not add: '+(e.message||e))}
         t.disabled=false;
-        if(r.error){toast('Could not add: '+r.error.message);return}
-        box.querySelector('.tfx-name').value='';box.querySelector('.tfx-rem').value='';box.querySelector('.tfx-qty').value=1;
-        refresh(box);
-      }else if(t.classList.contains('tfx-del')){
+      }else if(t.classList.contains('tfx-edit')){editRow(box,t.dataset.id)}else if(t.classList.contains('tfx-save')){saveRow(box,t)}else if(t.classList.contains('tfx-cancel')){refresh(box)}else if(t.classList.contains('tfx-del')){
         t.disabled=true;
         var d=await sb.from('project_extra_items').delete().eq('id',t.dataset.id);
         if(d.error){toast('Could not remove: '+d.error.message);t.disabled=false;return}
+        if(t.dataset.photo){try{await sb.storage.from(BUCKET).remove([t.dataset.photo])}catch(e){}}
         refresh(box);
       }
     });
@@ -2136,8 +2208,6 @@ renderProjects = function () {
     var d=document.createElement('div');d.innerHTML=html(pid);var box=d.firstChild;
     mb.insertBefore(box,mb.lastElementChild);wire(box);
   }
-  var vpd=window.viewProjectDetails;
-
   var os=window.openSelection;
   if(typeof os==='function')window.openSelection=function(){var r=os.apply(this,arguments);try{var s=$('projectSelect');attach(s&&s.value)}catch(e){console.warn(e)}return r};
 })();
@@ -2156,7 +2226,7 @@ renderProjects = function () {
     function t(ref,s,v){return v===''||v==null?"<c r='"+ref+"' s='"+s+"'/>":"<c r='"+ref+"' s='"+s+"' t='inlineStr'><is><t xml:space='preserve'>"+esc(v)+"</t></is></c>"}
     function n(ref,s,v){return "<c r='"+ref+"' s='"+s+"'><v>"+Number(v)+"</v></c>"}
     var rows="<row r='"+F+"' spans='1:7' ht='18' customHeight='1'>"+t('A'+F,8,'ADDITIONAL ITEMS (NOT IN CATALOGUE)')+['B','C','D','E','F','G'].map(function(c){return "<c r='"+c+F+"' s='9'/>"}).join('')+"</row>";
-    extras.forEach(function(x,i){var r=F+1+i;rows+="<row r='"+r+"' spans='1:7' ht='24' customHeight='1'>"+n('A'+r,2,i+1)+t('B'+r,2,'')+t('C'+r,3,x.name)+n('D'+r,11,x.qty)+t('E'+r,11,String(x.unit||'').toUpperCase())+t('F'+r,2,'')+t('G'+r,3,x.remark||'')+"</row>"});
+    extras.forEach(function(x,i){var r=F+1+i;rows+="<row r='"+r+"' spans='1:7' ht='24' customHeight='1'>"+n('A'+r,2,i+1)+t('B'+r,2,x.item_code||'')+t('C'+r,3,x.name)+n('D'+r,11,x.qty)+t('E'+r,11,String(x.unit||'').toUpperCase())+t('F'+r,2,'')+t('G'+r,3,x.remark||'')+"</row>"});
     var at=sh.search(new RegExp("<row r=['\"]"+(F+k)+"['\"]"));if(at<0)return bytes;
     sh=sh.slice(0,at)+rows+sh.slice(at);
     sh=sh.replace('</mergeCells>',"<mergeCell ref='A"+F+":G"+F+"'/></mergeCells>").replace(/<mergeCells count=(['"])(\d+)\1/,function(s,q,c){return '<mergeCells count='+q+(+c+1)+q});
@@ -2215,18 +2285,24 @@ renderProjects = function () {
       row.insertBefore(d,row.firstChild);
     });
     var c={};try{c=await extraCounts()}catch(e){}
-    cells.forEach(function(x){var f=furn(x.id);x.td.innerHTML='<b>'+f.pcs+'</b> furniture<br><b>'+(c[x.id]||0)+'</b> additional';x.td.title=f.n+' furniture items, '+(c[x.id]||0)+' additional items'});
+    cells.forEach(function(x){var f=furn(x.id);x.td.style.whiteSpace='nowrap';x.td.innerHTML='<div><b>'+f.pcs+'</b> furniture</div><div style="margin-top:3px"><b>'+(c[x.id]||0)+'</b> additional</div>';x.td.title=f.n+' furniture items, '+(c[x.id]||0)+' additional items'});
+  }
+  function pics(l){
+    var id=l.furniture_id||l.item_id,a=[];
+    try{a=(window.tfPhotoLists&&window.tfPhotoLists[id])||[];if(!a.length&&photos[id])a=[{url:photos[id]}]}catch(e){}
+    if(!a.length)return '<span class="muted">—</span>';
+    return '<div style="display:flex;flex-wrap:wrap;gap:4px;max-width:200px">'+a.map(function(p){return '<img src="'+esc(p.url)+'" style="width:44px;height:44px;object-fit:cover;border-radius:6px;cursor:pointer" onclick="tfOpenExtraPhoto(this.src)">'}).join('')+'</div>';
   }
   window.tfProjectDetails=async function(id){
     var p=projects.find(function(x){return x.id===id});if(!p)return;
     var rows=[];bookings.filter(function(b){return b.project_id===id&&b.status!=='cancelled'}).forEach(function(b){bl(b.id).forEach(function(l){rows.push(l)})});
-    var ex=[];try{ex=await window.tfLoadExtraItems(id)}catch(e){}
+    var ex=[];try{ex=await window.tfLoadExtraItems(id);await window.tfExtraPhotoUrls(ex)}catch(e){}
     var f=furn(id);
     var body='<p class="muted">'+esc(p.client_name||'')+' · '+esc(p.start_date||'')+' → '+esc(p.end_date||'')+'</p>'+
       '<h3 style="margin:10px 0 6px">Furniture ('+f.pcs+' pieces, '+f.n+' items)</h3>'+
-      (rows.length?'<table style="width:100%;min-width:0"><thead><tr><th>Item</th><th>Qty</th></tr></thead><tbody>'+rows.map(function(l){return '<tr><td><b>'+esc(l.item_code)+'</b> '+esc(l.description||'')+'</td><td>'+esc(l.quantity)+'</td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No furniture booked.</span>')+
+      (rows.length?'<table style="width:100%;min-width:0"><thead><tr><th>Photos</th><th>Item</th><th>Qty</th></tr></thead><tbody>'+rows.map(function(l){return '<tr><td>'+pics(l)+'</td><td><b>'+esc(l.item_code)+'</b> '+esc(l.description||'')+'</td><td>'+esc(l.quantity)+'</td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No furniture booked.</span>')+
       '<h3 style="margin:14px 0 6px">Additional items ('+ex.length+')</h3>'+
-      (ex.length?'<table style="width:100%;min-width:0"><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Remark</th></tr></thead><tbody>'+ex.map(function(r){return '<tr><td>'+esc(r.name)+'</td><td>'+esc(r.qty)+'</td><td>'+esc(r.unit||'')+'</td><td>'+esc(r.remark||'')+'</td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No additional items.</span>');
+      (ex.length?'<table style="width:100%;min-width:0"><thead><tr><th>Code</th><th>Item</th><th>Qty</th><th>Unit</th><th>Remark</th></tr></thead><tbody>'+ex.map(function(r){return '<tr><td>'+esc(r.item_code||'—')+'</td><td>'+(r.__url?'<img src="'+r.__url+'" style="width:44px;height:44px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:8px">':'')+esc(r.name)+'</td><td>'+esc(r.qty)+'</td><td>'+esc(r.unit||'')+'</td><td>'+esc(r.remark||'')+'</td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No additional items.</span>');
     modal('Project details · '+esc(p.project_name),'<div style="max-height:60vh;overflow:auto">'+body+'</div>','<button onclick="closeModal()">Close</button><button class="primary" onclick="exportProjectOrder(\''+id+'\')">Export Form</button>');
   };
   var t=null;new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=null;enhance()},50)}).observe(document.documentElement,{childList:true,subtree:true});
