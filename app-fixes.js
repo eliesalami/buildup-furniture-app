@@ -2214,8 +2214,44 @@ renderProjects = function () {
 
 /* ===== Additional items in the delivery list Excel — PREVIEW ===== */
 (function(){
+  var ROWPX=58*96/72;
+  async function pics(ex){
+    for(var i=0;i<ex.length;i++){
+      var x=ex[i];x.__pic=null;
+      try{
+        if(!x.__url)continue;
+        var res=await fetch(x.__url);if(!res.ok)continue;
+        var bmp=await createImageBitmap(await res.blob());
+        var sc=Math.min(1,600/Math.max(bmp.width,bmp.height));
+        var w=Math.max(1,Math.round(bmp.width*sc)),h=Math.max(1,Math.round(bmp.height*sc));
+        var cv=document.createElement('canvas');cv.width=w;cv.height=h;
+        var cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,w,h);cx.drawImage(bmp,0,0,w,h);
+        var b=await new Promise(function(ok){cv.toBlob(ok,'image/jpeg',0.85)});
+        if(b)x.__pic={bytes:new Uint8Array(await b.arrayBuffer()),w:w,h:h};
+      }catch(e){x.__pic=null}
+    }
+  }
+  async function addPics(z,ex,F){
+    var df=z.file('xl/drawings/drawing1.xml'),rf=z.file('xl/drawings/_rels/drawing1.xml.rels'),cf=z.file('[Content_Types].xml');
+    if(!df||!rf||!cf)return;
+    var dx=await df.async('string'),rx=await rf.async('string'),ct=await cf.async('string'),an='',rl='',any=false;
+    ex.forEach(function(x,i){
+      if(!x.__pic)return;any=true;
+      var p=x.__pic,r=F+1+i,rid='rId'+(300+i),file='xphoto'+(i+1)+'.jpeg';
+      z.file('xl/media/'+file,p.bytes);
+      rl+="<Relationship Id='"+rid+"' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/image' Target='../media/"+file+"'/>";
+      var sc=Math.min(100/p.w,(ROWPX-8)/p.h),w=Math.round(p.w*sc),h=Math.round(p.h*sc),cx=w*9525,cy=h*9525,ox=Math.round((110-w)/2*9525),oy=Math.round((ROWPX-h)/2*9525),id=200+i;
+      an+="<xdr:oneCellAnchor><xdr:from><xdr:col>5</xdr:col><xdr:colOff>"+ox+"</xdr:colOff><xdr:row>"+(r-1)+"</xdr:row><xdr:rowOff>"+oy+"</xdr:rowOff></xdr:from><xdr:ext cx='"+cx+"' cy='"+cy+"'/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id='"+id+"' name='Extra photo "+id+"'/><xdr:cNvPicPr><a:picLocks noChangeAspect='1'/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r='http://schemas.openxmlformats.org/officeDocument/2006/relationships' r:embed='"+rid+"'/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='"+cx+"' cy='"+cy+"'/></a:xfrm><a:prstGeom prst='rect'><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>";
+    });
+    if(!any)return;
+    var e=dx.lastIndexOf('</xdr:wsDr>');if(e<0)return;
+    z.file('xl/drawings/drawing1.xml',dx.slice(0,e)+an+dx.slice(e));
+    z.file('xl/drawings/_rels/drawing1.xml.rels',rx.replace('</Relationships>',rl+'</Relationships>'));
+    if(!/Extension=["']jpeg["']/.test(ct))ct=ct.replace(/(<Types[^>]*>)/,'$1<Default Extension="jpeg" ContentType="image/jpeg"/>');
+    z.file('[Content_Types].xml',ct);
+  }
   async function patch(bytes,extras){
-    var z=await JSZip.loadAsync(bytes);var f=z.file('xl/worksheets/sheet1.xml');if(!f)return bytes;
+    var z=await JSZip.loadAsync(bytes);try{await pics(extras)}catch(e){}var f=z.file('xl/worksheets/sheet1.xml');if(!f)return bytes;
     var sh=await f.async('string');
     var idx=sh.indexOf('REQUESTED BY');if(idx<0)return bytes;
     var rs=sh.lastIndexOf('<row ',idx);var R=+(sh.slice(rs).match(/<row r=['"](\d+)/)[1]);var F=R-1;if(F<2)return bytes;
@@ -2226,12 +2262,12 @@ renderProjects = function () {
     function t(ref,s,v){return v===''||v==null?"<c r='"+ref+"' s='"+s+"'/>":"<c r='"+ref+"' s='"+s+"' t='inlineStr'><is><t xml:space='preserve'>"+esc(v)+"</t></is></c>"}
     function n(ref,s,v){return "<c r='"+ref+"' s='"+s+"'><v>"+Number(v)+"</v></c>"}
     var rows="<row r='"+F+"' spans='1:7' ht='18' customHeight='1'>"+t('A'+F,8,'ADDITIONAL ITEMS (NOT IN CATALOGUE)')+['B','C','D','E','F','G'].map(function(c){return "<c r='"+c+F+"' s='9'/>"}).join('')+"</row>";
-    extras.forEach(function(x,i){var r=F+1+i;rows+="<row r='"+r+"' spans='1:7' ht='24' customHeight='1'>"+n('A'+r,2,i+1)+t('B'+r,2,x.item_code||'')+t('C'+r,3,x.name)+n('D'+r,11,x.qty)+t('E'+r,11,String(x.unit||'').toUpperCase())+t('F'+r,2,'')+t('G'+r,3,x.remark||'')+"</row>"});
+    extras.forEach(function(x,i){var r=F+1+i;rows+="<row r='"+r+"' spans='1:7' ht='"+(x.__pic?58:24)+"' customHeight='1'>"+n('A'+r,2,i+1)+t('B'+r,2,x.item_code||'')+t('C'+r,3,x.name)+n('D'+r,11,x.qty)+t('E'+r,11,String(x.unit||'').toUpperCase())+t('F'+r,2,'')+t('G'+r,3,x.remark||'')+"</row>"});
     var at=sh.search(new RegExp("<row r=['\"]"+(F+k)+"['\"]"));if(at<0)return bytes;
     sh=sh.slice(0,at)+rows+sh.slice(at);
     sh=sh.replace('</mergeCells>',"<mergeCell ref='A"+F+":G"+F+"'/></mergeCells>").replace(/<mergeCells count=(['"])(\d+)\1/,function(s,q,c){return '<mergeCells count='+q+(+c+1)+q});
     sh=sh.replace(/(<dimension ref=['"][A-Z]+\d+:[A-Z]+)(\d+)/,function(s,a,b){return a+(+b+k)});
-    z.file('xl/worksheets/sheet1.xml',sh);
+    z.file('xl/worksheets/sheet1.xml',sh);try{await addPics(z,extras,F)}catch(e){console.warn('Extra photos not added to Excel',e)}
     var wf=z.file('xl/workbook.xml');if(wf){var wb=await wf.async('string');wb=wb.replace(/(Print_Area[^>]*>[^<]*\$G\$)(\d+)/,function(s,a,b){return a+(+b+k)});z.file('xl/workbook.xml',wb)}
     return await z.generateAsync({type:'uint8array',compression:'DEFLATE'});
   }
@@ -2240,7 +2276,7 @@ renderProjects = function () {
     if(typeof cur!=='function'||cur.__tfx)return;
     var w=async function(pid){
       var out=await cur.apply(this,arguments);
-      try{var ex=await window.tfLoadExtraItems(pid);if(ex.length&&typeof JSZip!=='undefined')return await patch(out,ex)}catch(e){console.warn('Additional items not added to Excel',e)}
+      try{var ex=await window.tfLoadExtraItems(pid);try{await window.tfExtraPhotoUrls(ex)}catch(e){}if(ex.length&&typeof JSZip!=='undefined')return await patch(out,ex)}catch(e){console.warn('Additional items not added to Excel',e)}
       return out;
     };
     w.__tfx=true;window.buildDeliveryOrderBlob=w;
