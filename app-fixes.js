@@ -2113,6 +2113,7 @@ renderProjects = function () {
     '<p class="muted" style="margin:0 0 8px">Items not in the furniture catalogue (rental items, new items, tissue, garbage bags…). Add a photo if you have one. Saved straight away, no stock check.</p>'+
     '<div class="tfx-list muted">Loading…</div>'+
     '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center">'+
+    '<input class="tfx-code" placeholder="Item code (optional)" style="width:140px">'+
     '<input class="tfx-name" list="tfxQuick" placeholder="Item name / description" style="flex:2;min-width:150px">'+
     '<input class="tfx-qty" type="number" min="1" value="1" style="width:70px">'+
     '<select class="tfx-unit">'+UNITS.map(function(u){return '<option>'+u+'</option>'}).join('')+'</select>'+
@@ -2128,9 +2129,9 @@ renderProjects = function () {
       var rows=await load(pid);
       try{await window.tfExtraPhotoUrls(rows)}catch(e){}
       list.className='tfx-list';
-      list.innerHTML=rows.length?'<table style="width:100%;min-width:0"><thead><tr><th>Photo</th><th>Item</th><th>Qty</th><th>Unit</th><th>Remark</th><th></th></tr></thead><tbody>'+rows.map(function(r){
+      list.innerHTML=rows.length?'<table style="width:100%;min-width:0"><thead><tr><th>Photo</th><th>Code</th><th>Item</th><th>Qty</th><th>Unit</th><th>Remark</th><th></th></tr></thead><tbody>'+rows.map(function(r){
         var ph=r.__url?'<img src="'+r.__url+'" style="width:52px;height:52px;object-fit:cover;border-radius:6px;cursor:pointer" onclick="tfOpenExtraPhoto(this.src)">':'<span class="muted">—</span>';
-        return '<tr><td>'+ph+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.qty)+'</td><td>'+esc(r.unit||'')+'</td><td>'+esc(r.remark||'')+'</td><td><button type="button" class="tfx-del" data-id="'+esc(r.id)+'" data-photo="'+esc(r.photo_path||'')+'">Remove</button></td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No additional items yet.</span>';
+        return '<tr><td>'+ph+'</td><td>'+esc(r.item_code||'—')+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.qty)+'</td><td>'+esc(r.unit||'')+'</td><td>'+esc(r.remark||'')+'</td><td><button type="button" class="tfx-del" data-id="'+esc(r.id)+'" data-photo="'+esc(r.photo_path||'')+'">Remove</button></td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No additional items yet.</span>';
     }catch(e){list.textContent='Could not load additional items: '+(e.message||e)}
   }
   function wire(box){
@@ -2149,9 +2150,9 @@ renderProjects = function () {
             var up=await sb.storage.from(BUCKET).upload(path,blob,{contentType:'image/jpeg',cacheControl:'3600',upsert:false});
             if(up.error){path=null;throw up.error}
           }
-          var r=await sb.from('project_extra_items').insert({project_id:box.dataset.pid,name:name,qty:qty,unit:box.querySelector('.tfx-unit').value,remark:box.querySelector('.tfx-rem').value.trim()||null,photo_path:path});
+          var r=await sb.from('project_extra_items').insert({project_id:box.dataset.pid,item_code:(box.querySelector('.tfx-code').value.trim()||null),name:name,qty:qty,unit:box.querySelector('.tfx-unit').value,remark:box.querySelector('.tfx-rem').value.trim()||null,photo_path:path});
           if(r.error){if(path){await sb.storage.from(BUCKET).remove([path])}throw r.error}
-          box.querySelector('.tfx-name').value='';box.querySelector('.tfx-rem').value='';box.querySelector('.tfx-qty').value=1;fileEl.value='';
+          box.querySelector('.tfx-name').value='';box.querySelector('.tfx-code').value='';box.querySelector('.tfx-rem').value='';box.querySelector('.tfx-qty').value=1;fileEl.value='';
           refresh(box);
         }catch(e){toast('Could not add: '+(e.message||e))}
         t.disabled=false;
@@ -2189,7 +2190,7 @@ renderProjects = function () {
     function t(ref,s,v){return v===''||v==null?"<c r='"+ref+"' s='"+s+"'/>":"<c r='"+ref+"' s='"+s+"' t='inlineStr'><is><t xml:space='preserve'>"+esc(v)+"</t></is></c>"}
     function n(ref,s,v){return "<c r='"+ref+"' s='"+s+"'><v>"+Number(v)+"</v></c>"}
     var rows="<row r='"+F+"' spans='1:7' ht='18' customHeight='1'>"+t('A'+F,8,'ADDITIONAL ITEMS (NOT IN CATALOGUE)')+['B','C','D','E','F','G'].map(function(c){return "<c r='"+c+F+"' s='9'/>"}).join('')+"</row>";
-    extras.forEach(function(x,i){var r=F+1+i;rows+="<row r='"+r+"' spans='1:7' ht='24' customHeight='1'>"+n('A'+r,2,i+1)+t('B'+r,2,'')+t('C'+r,3,x.name)+n('D'+r,11,x.qty)+t('E'+r,11,String(x.unit||'').toUpperCase())+t('F'+r,2,'')+t('G'+r,3,x.remark||'')+"</row>"});
+    extras.forEach(function(x,i){var r=F+1+i;rows+="<row r='"+r+"' spans='1:7' ht='24' customHeight='1'>"+n('A'+r,2,i+1)+t('B'+r,2,x.item_code||'')+t('C'+r,3,x.name)+n('D'+r,11,x.qty)+t('E'+r,11,String(x.unit||'').toUpperCase())+t('F'+r,2,'')+t('G'+r,3,x.remark||'')+"</row>"});
     var at=sh.search(new RegExp("<row r=['\"]"+(F+k)+"['\"]"));if(at<0)return bytes;
     sh=sh.slice(0,at)+rows+sh.slice(at);
     sh=sh.replace('</mergeCells>',"<mergeCell ref='A"+F+":G"+F+"'/></mergeCells>").replace(/<mergeCells count=(['"])(\d+)\1/,function(s,q,c){return '<mergeCells count='+q+(+c+1)+q});
@@ -2259,7 +2260,7 @@ renderProjects = function () {
       '<h3 style="margin:10px 0 6px">Furniture ('+f.pcs+' pieces, '+f.n+' items)</h3>'+
       (rows.length?'<table style="width:100%;min-width:0"><thead><tr><th>Item</th><th>Qty</th></tr></thead><tbody>'+rows.map(function(l){return '<tr><td><b>'+esc(l.item_code)+'</b> '+esc(l.description||'')+'</td><td>'+esc(l.quantity)+'</td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No furniture booked.</span>')+
       '<h3 style="margin:14px 0 6px">Additional items ('+ex.length+')</h3>'+
-      (ex.length?'<table style="width:100%;min-width:0"><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Remark</th></tr></thead><tbody>'+ex.map(function(r){return '<tr><td>'+(r.__url?'<img src="'+r.__url+'" style="width:44px;height:44px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:8px">':'')+esc(r.name)+'</td><td>'+esc(r.qty)+'</td><td>'+esc(r.unit||'')+'</td><td>'+esc(r.remark||'')+'</td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No additional items.</span>');
+      (ex.length?'<table style="width:100%;min-width:0"><thead><tr><th>Code</th><th>Item</th><th>Qty</th><th>Unit</th><th>Remark</th></tr></thead><tbody>'+ex.map(function(r){return '<tr><td>'+esc(r.item_code||'—')+'</td><td>'+(r.__url?'<img src="'+r.__url+'" style="width:44px;height:44px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:8px">':'')+esc(r.name)+'</td><td>'+esc(r.qty)+'</td><td>'+esc(r.unit||'')+'</td><td>'+esc(r.remark||'')+'</td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No additional items.</span>');
     modal('Project details · '+esc(p.project_name),'<div style="max-height:60vh;overflow:auto">'+body+'</div>','<button onclick="closeModal()">Close</button><button class="primary" onclick="exportProjectOrder(\''+id+'\')">Export Form</button>');
   };
   var t=null;new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=null;enhance()},50)}).observe(document.documentElement,{childList:true,subtree:true});
