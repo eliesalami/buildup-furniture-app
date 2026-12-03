@@ -2285,7 +2285,13 @@ renderProjects = function () {
       row.insertBefore(d,row.firstChild);
     });
     var c={};try{c=await extraCounts()}catch(e){}
-    cells.forEach(function(x){var f=furn(x.id);x.td.innerHTML='<b>'+f.pcs+'</b> furniture<br><b>'+(c[x.id]||0)+'</b> additional';x.td.title=f.n+' furniture items, '+(c[x.id]||0)+' additional items'});
+    cells.forEach(function(x){var f=furn(x.id);x.td.style.whiteSpace='nowrap';x.td.innerHTML='<div><b>'+f.pcs+'</b> furniture</div><div style="margin-top:3px"><b>'+(c[x.id]||0)+'</b> additional</div>';x.td.title=f.n+' furniture items, '+(c[x.id]||0)+' additional items'});
+  }
+  function pics(l){
+    var id=l.furniture_id||l.item_id,a=[];
+    try{a=(window.tfPhotoLists&&window.tfPhotoLists[id])||[];if(!a.length&&photos[id])a=[{url:photos[id]}]}catch(e){}
+    if(!a.length)return '<span class="muted">—</span>';
+    return '<div style="display:flex;flex-wrap:wrap;gap:4px;max-width:200px">'+a.map(function(p){return '<img src="'+esc(p.url)+'" style="width:44px;height:44px;object-fit:cover;border-radius:6px;cursor:pointer" onclick="tfOpenExtraPhoto(this.src)">'}).join('')+'</div>';
   }
   window.tfProjectDetails=async function(id){
     var p=projects.find(function(x){return x.id===id});if(!p)return;
@@ -2294,7 +2300,7 @@ renderProjects = function () {
     var f=furn(id);
     var body='<p class="muted">'+esc(p.client_name||'')+' · '+esc(p.start_date||'')+' → '+esc(p.end_date||'')+'</p>'+
       '<h3 style="margin:10px 0 6px">Furniture ('+f.pcs+' pieces, '+f.n+' items)</h3>'+
-      (rows.length?'<table style="width:100%;min-width:0"><thead><tr><th>Item</th><th>Qty</th></tr></thead><tbody>'+rows.map(function(l){return '<tr><td><b>'+esc(l.item_code)+'</b> '+esc(l.description||'')+'</td><td>'+esc(l.quantity)+'</td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No furniture booked.</span>')+
+      (rows.length?'<table style="width:100%;min-width:0"><thead><tr><th>Photos</th><th>Item</th><th>Qty</th></tr></thead><tbody>'+rows.map(function(l){return '<tr><td>'+pics(l)+'</td><td><b>'+esc(l.item_code)+'</b> '+esc(l.description||'')+'</td><td>'+esc(l.quantity)+'</td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No furniture booked.</span>')+
       '<h3 style="margin:14px 0 6px">Additional items ('+ex.length+')</h3>'+
       (ex.length?'<table style="width:100%;min-width:0"><thead><tr><th>Code</th><th>Item</th><th>Qty</th><th>Unit</th><th>Remark</th></tr></thead><tbody>'+ex.map(function(r){return '<tr><td>'+esc(r.item_code||'—')+'</td><td>'+(r.__url?'<img src="'+r.__url+'" style="width:44px;height:44px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:8px">':'')+esc(r.name)+'</td><td>'+esc(r.qty)+'</td><td>'+esc(r.unit||'')+'</td><td>'+esc(r.remark||'')+'</td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No additional items.</span>');
     modal('Project details · '+esc(p.project_name),'<div style="max-height:60vh;overflow:auto">'+body+'</div>','<button onclick="closeModal()">Close</button><button class="primary" onclick="exportProjectOrder(\''+id+'\')">Export Form</button>');
