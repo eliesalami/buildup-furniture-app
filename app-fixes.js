@@ -2467,7 +2467,7 @@ renderProjects = function () {
       list.className='tfu-list';
       list.innerHTML='<div style="overflow:auto"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Last sign-in</th><th>Status</th><th></th></tr></thead><tbody>'+us.map(function(u){
         var fixed=(u.role==='owner'||u.id===me);
-        return '<tr data-id="'+esc(u.id)+'"><td>'+esc(u.full_name||'—')+'</td><td>'+esc(u.email||'')+'</td><td>'+(fixed?esc(LABEL[u.role]||u.role||'—'):roleSel(u.id,u.role))+'</td><td>'+esc(fmt(u.last_sign_in_at))+'</td><td>'+(u.disabled?'<b style="color:#e8a0a0">Disabled</b>':'Active')+'</td><td class="tfu-act">'+(fixed?'':'<button type="button" class="tfu-dis" data-id="'+esc(u.id)+'" data-dis="'+(u.disabled?'0':'1')+'">'+(u.disabled?'Enable':'Disable')+'</button> <button type="button" class="tfu-reset" data-id="'+esc(u.id)+'">Reset password</button>')+'</td></tr>';
+        return '<tr data-id="'+esc(u.id)+'"><td>'+esc(u.full_name||'—')+'</td><td>'+esc(u.email||'')+'</td><td>'+(fixed?esc(LABEL[u.role]||u.role||'—'):roleSel(u.id,u.role))+'</td><td>'+esc(fmt(u.last_sign_in_at))+'</td><td>'+(u.disabled?'<b style="color:#e8a0a0">Disabled</b>':'Active')+'</td><td class="tfu-act">'+(fixed?'':'<button type="button" class="tfu-dis" data-id="'+esc(u.id)+'" data-dis="'+(u.disabled?'0':'1')+'">'+(u.disabled?'Enable':'Disable')+'</button> <button type="button" class="tfu-reset" data-id="'+esc(u.id)+'">Reset password</button> <button type="button" class="tfu-del" data-id="'+esc(u.id)+'">Delete</button>')+'</td></tr>';
       }).join('')+'</tbody></table></div>';
     }catch(e){list.textContent='Could not load users: '+(e.message||e)}
   }
@@ -2508,6 +2508,14 @@ renderProjects = function () {
         var cell=t.closest('td');
         cell.innerHTML='<input class="tfu-newpw" type="text" autocomplete="off" placeholder="New password (6+ characters)" style="min-width:150px"> <button type="button" class="tfu-resetsave primary" data-id="'+esc(t.dataset.id)+'">Save</button> <button type="button" class="tfu-cancel">Cancel</button>';
         return;
+      }
+      if(t.classList.contains('tfu-del')){
+        var em2=t.closest('tr').children[1].textContent;
+        if(!confirm('Delete '+em2+' permanently? This cannot be undone.'))return;
+        t.disabled=true;
+        try{await call({action:'delete',user_id:t.dataset.id});toast('User deleted')}
+        catch(e){toast(e.message||String(e))}
+        load(box);return;
       }
       if(t.classList.contains('tfu-cancel')){load(box);return}
       if(t.classList.contains('tfu-resetsave')){
