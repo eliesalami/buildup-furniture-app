@@ -2126,13 +2126,49 @@ renderProjects = function () {
   async function refresh(box){
     var pid=box.dataset.pid,list=box.querySelector('.tfx-list');
     try{
-      var rows=await load(pid);
+      var rows=await load(pid);box.__rows=rows;
       try{await window.tfExtraPhotoUrls(rows)}catch(e){}
       list.className='tfx-list';
       list.innerHTML=rows.length?'<table style="width:100%;min-width:0"><thead><tr><th>Photo</th><th>Code</th><th>Item</th><th>Qty</th><th>Unit</th><th>Remark</th><th></th></tr></thead><tbody>'+rows.map(function(r){
         var ph=r.__url?'<img src="'+r.__url+'" style="width:52px;height:52px;object-fit:cover;border-radius:6px;cursor:pointer" onclick="tfOpenExtraPhoto(this.src)">':'<span class="muted">—</span>';
-        return '<tr><td>'+ph+'</td><td>'+esc(r.item_code||'—')+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.qty)+'</td><td>'+esc(r.unit||'')+'</td><td>'+esc(r.remark||'')+'</td><td><button type="button" class="tfx-del" data-id="'+esc(r.id)+'" data-photo="'+esc(r.photo_path||'')+'">Remove</button></td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No additional items yet.</span>';
+        return '<tr><td>'+ph+'</td><td>'+esc(r.item_code||'—')+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.qty)+'</td><td>'+esc(r.unit||'')+'</td><td>'+esc(r.remark||'')+'</td><td style="white-space:nowrap"><button type="button" class="tfx-edit" data-id="'+esc(r.id)+'">Edit</button> <button type="button" class="tfx-del" data-id="'+esc(r.id)+'" data-photo="'+esc(r.photo_path||'')+'">Remove</button></td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No additional items yet.</span>';
     }catch(e){list.textContent='Could not load additional items: '+(e.message||e)}
+  }
+
+  function editRow(box,id){
+    var r=(box.__rows||[]).filter(function(x){return String(x.id)===String(id)})[0];if(!r)return;
+    var tr=box.querySelector('button.tfx-edit[data-id="'+id+'"]').closest('tr');
+    var inp='style="width:100%;box-sizing:border-box;min-width:60px"';
+    tr.className='tfx-editing';tr.dataset.id=id;tr.dataset.photo=r.photo_path||'';
+    tr.innerHTML='<td>'+(r.__url?'<img src="'+r.__url+'" style="width:52px;height:52px;object-fit:cover;border-radius:6px"><br><label style="font-size:11px"><input type="checkbox" class="e-rmphoto"> Remove photo</label><br>':'')+'<input type="file" class="e-photo" accept="image/*" style="max-width:110px;font-size:11px"></td>'
+     +'<td><input class="e-code" '+inp+' value="'+esc(r.item_code||'')+'"></td>'
+     +'<td><input class="e-name" '+inp+' value="'+esc(r.name||'')+'"></td>'
+     +'<td><input class="e-qty" type="number" min="0" step="any" style="width:70px" value="'+esc(r.qty)+'"></td>'
+     +'<td><input class="e-unit" style="width:70px" value="'+esc(r.unit||'')+'"></td>'
+     +'<td><input class="e-rem" '+inp+' value="'+esc(r.remark||'')+'"></td>'
+     +'<td style="white-space:nowrap"><button type="button" class="primary tfx-save">Save</button> <button type="button" class="tfx-cancel">Cancel</button></td>';
+  }
+  async function saveRow(box,btn){
+    var tr=btn.closest('tr'),id=tr.dataset.id,old=tr.dataset.photo||'';
+    var name=tr.querySelector('.e-name').value.trim(),qty=Number(tr.querySelector('.e-qty').value);
+    if(!name){toast('Enter an item name');return}
+    if(!(qty>0)){toast('Enter a quantity');return}
+    var fe=tr.querySelector('.e-photo'),file=fe.files&&fe.files[0],rm=tr.querySelector('.e-rmphoto'),removeOld=!!(rm&&rm.checked);
+    var newPath=null,photo=old||null;
+    btn.disabled=true;
+    try{
+      if(file){
+        var blob=await prep(file);
+        newPath=box.dataset.pid+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';
+        var up=await sb.storage.from(BUCKET).upload(newPath,blob,{contentType:'image/jpeg',cacheControl:'3600',upsert:false});
+        if(up.error){newPath=null;throw up.error}
+        photo=newPath;
+      }else if(removeOld){photo=null}
+      var u=await sb.from('project_extra_items').update({item_code:(tr.querySelector('.e-code').value.trim()||null),name:name,qty:qty,unit:tr.querySelector('.e-unit').value.trim()||null,remark:tr.querySelector('.e-rem').value.trim()||null,photo_path:photo}).eq('id',id);
+      if(u.error){if(newPath){await sb.storage.from(BUCKET).remove([newPath])}throw u.error}
+      if(old&&photo!==old){try{await sb.storage.from(BUCKET).remove([old])}catch(e){}}
+      toast('Item updated');refresh(box);
+    }catch(e){toast('Could not save: '+(e.message||e));btn.disabled=false}
   }
   function wire(box){
     box.addEventListener('click',async function(ev){
@@ -2156,7 +2192,7 @@ renderProjects = function () {
           refresh(box);
         }catch(e){toast('Could not add: '+(e.message||e))}
         t.disabled=false;
-      }else if(t.classList.contains('tfx-del')){
+      }else if(t.classList.contains('tfx-edit')){editRow(box,t.dataset.id)}else if(t.classList.contains('tfx-save')){saveRow(box,t)}else if(t.classList.contains('tfx-cancel')){refresh(box)}else if(t.classList.contains('tfx-del')){
         t.disabled=true;
         var d=await sb.from('project_extra_items').delete().eq('id',t.dataset.id);
         if(d.error){toast('Could not remove: '+d.error.message);t.disabled=false;return}
