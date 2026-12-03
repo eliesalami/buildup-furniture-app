@@ -2433,3 +2433,103 @@ renderProjects = function () {
     meta('mobile-web-app-capable','yes');meta('apple-mobile-web-app-capable','yes');meta('apple-mobile-web-app-title','buildup');meta('apple-mobile-web-app-status-bar-style','black-translucent');
   }catch(e){console.warn('Install tags skipped',e)}
 })();
+
+
+/* ===== Users screen (owner only): add users, change role, disable, reset password — PREVIEW ===== */
+(function(){
+  var ROLES=[['manager','Manager'],['project_manager','Project manager'],['viewer','Viewer']];
+  var LABEL={owner:'Owner',manager:'Manager',project_manager:'Project manager',viewer:'Viewer'};
+  function css(){
+    if(document.getElementById('tfUsersStyle'))return;
+    var s=document.createElement('style');s.id='tfUsersStyle';
+    s.textContent='#app:has(#dashboardView.hidden) #tfUsersBtn{display:none!important}.tfu table{width:100%;min-width:0}.tfu td,.tfu th{padding:6px 8px;vertical-align:middle}.tfu-add{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:8px}.tfu input,.tfu select{width:100%;box-sizing:border-box}.tfu .tfu-act{white-space:nowrap}';
+    document.head.appendChild(s);
+  }
+  async function call(body){
+    var r=await sb.functions.invoke('manage-users',{body:body});
+    if(r.error){
+      var m=r.error.message||'Request failed';
+      try{var j=await r.error.context.json();if(j&&j.error)m=j.error}catch(e){}
+      throw new Error(m);
+    }
+    if(r.data&&r.data.error)throw new Error(r.data.error);
+    return r.data;
+  }
+  function roleSel(id,val){return '<select class="tfu-role" data-id="'+esc(id)+'">'+ROLES.map(function(r){return '<option value="'+r[0]+'"'+(r[0]===val?' selected':'')+'>'+r[1]+'</option>'}).join('')+'</select>'}
+  function fmt(d){if(!d)return 'never';try{return new Date(d).toLocaleString()}catch(e){return ''}}
+  function gen(){var c='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789',a=new Uint32Array(12),o='';crypto.getRandomValues(a);for(var i=0;i<12;i++)o+=c[a[i]%c.length];return o}
+  async function load(box){
+    var list=box.querySelector('.tfu-list');
+    try{
+      var d=await call({action:'list'});
+      var me=null;try{me=user&&user.id}catch(e){}
+      var us=(d.users||[]).sort(function(a,b){return String(a.full_name||a.email).localeCompare(String(b.full_name||b.email))});
+      list.className='tfu-list';
+      list.innerHTML='<div style="overflow:auto"><table><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Last sign-in</th><th>Status</th><th></th></tr></thead><tbody>'+us.map(function(u){
+        var fixed=(u.role==='owner'||u.id===me);
+        return '<tr data-id="'+esc(u.id)+'"><td>'+esc(u.full_name||'—')+'</td><td>'+esc(u.email||'')+'</td><td>'+(fixed?esc(LABEL[u.role]||u.role||'—'):roleSel(u.id,u.role))+'</td><td>'+esc(fmt(u.last_sign_in_at))+'</td><td>'+(u.disabled?'<b style="color:#e8a0a0">Disabled</b>':'Active')+'</td><td class="tfu-act">'+(fixed?'':'<button type="button" class="tfu-dis" data-id="'+esc(u.id)+'" data-dis="'+(u.disabled?'0':'1')+'">'+(u.disabled?'Enable':'Disable')+'</button> <button type="button" class="tfu-reset" data-id="'+esc(u.id)+'">Reset password</button>')+'</td></tr>';
+      }).join('')+'</tbody></table></div>';
+    }catch(e){list.textContent='Could not load users: '+(e.message||e)}
+  }
+  function wire(box){
+    box.addEventListener('change',async function(ev){
+      var t=ev.target;if(!t.classList.contains('tfu-role'))return;
+      t.disabled=true;
+      try{await call({action:'set_role',user_id:t.dataset.id,role:t.value});toast('Role updated')}
+      catch(e){toast('Could not change role: '+(e.message||e));load(box)}
+      t.disabled=false;
+    });
+    box.addEventListener('click',async function(ev){
+      var t=ev.target;
+      if(t.classList.contains('tfu-gen')){box.querySelector('.tfu-pw').value=gen();return}
+      if(t.classList.contains('tfu-create')){
+        var n=box.querySelector('.tfu-name').value.trim(),em=box.querySelector('.tfu-email').value.trim(),pw=box.querySelector('.tfu-pw').value,ro=box.querySelector('.tfu-newrole').value;
+        if(!n){toast('Enter the full name');return}
+        if(!em){toast('Enter the email');return}
+        if(pw.length<8){toast('Password must be at least 8 characters');return}
+        t.disabled=true;
+        try{
+          await call({action:'create',full_name:n,email:em,password:pw,role:ro});
+          toast('User added. Give them their email and the temporary password.');
+          box.querySelector('.tfu-name').value='';box.querySelector('.tfu-email').value='';box.querySelector('.tfu-pw').value='';
+          load(box);
+        }catch(e){toast('Could not add user: '+(e.message||e))}
+        t.disabled=false;return;
+      }
+      if(t.classList.contains('tfu-dis')){
+        var dis=t.dataset.dis==='1';
+        if(dis&&!confirm('Disable this user? They will not be able to sign in until you enable them again.'))return;
+        t.disabled=true;
+        try{await call({action:'set_disabled',user_id:t.dataset.id,disabled:dis});toast(dis?'User disabled':'User enabled')}
+        catch(e){toast('Could not update: '+(e.message||e))}
+        load(box);return;
+      }
+      if(t.classList.contains('tfu-reset')){
+        var cell=t.closest('td');
+        cell.innerHTML='<input class="tfu-newpw" type="text" autocomplete="off" placeholder="New password (8+ characters)" style="min-width:150px"> <button type="button" class="tfu-resetsave primary" data-id="'+esc(t.dataset.id)+'">Save</button> <button type="button" class="tfu-cancel">Cancel</button>';
+        return;
+      }
+      if(t.classList.contains('tfu-cancel')){load(box);return}
+      if(t.classList.contains('tfu-resetsave')){
+        var pw2=t.closest('td').querySelector('.tfu-newpw').value;
+        if(pw2.length<8){toast('Password must be at least 8 characters');return}
+        t.disabled=true;
+        try{await call({action:'reset_password',user_id:t.dataset.id,password:pw2});toast('Password changed. Give it to the user.')}
+        catch(e){toast('Could not change password: '+(e.message||e))}
+        load(box);return;
+      }
+    });
+  }
+  function openUsers(){
+    modal('Users','<div class="tfu"><div class="tfu-list muted">Loading…</div><h3 style="margin:16px 0 4px">Add a user</h3><div class="tfu-add"><input class="tfu-name" placeholder="Full name" autocomplete="off"><input class="tfu-email" type="email" placeholder="Email" autocomplete="off"><input class="tfu-pw" type="text" placeholder="Temporary password (8+ characters)" autocomplete="off"><select class="tfu-newrole">'+ROLES.map(function(r){return '<option value="'+r[0]+'"'+(r[0]==='project_manager'?' selected':'')+'>'+r[1]+'</option>'}).join('')+'</select></div><div style="margin-top:8px"><button type="button" class="tfu-gen">Generate password</button> <button type="button" class="primary tfu-create">Add user</button></div></div>','<button onclick="closeModal()">Close</button>');
+    var box=document.querySelector('#modalRoot .tfu');if(!box)return;wire(box);load(box);
+  }
+  function ensureBtn(){
+    var isOwner=false;try{isOwner=(role==='owner')}catch(e){}
+    var ex=document.getElementById('tfUsersBtn');
+    if(!isOwner){if(ex)ex.remove();return}
+    var so=document.getElementById('signOut');if(!so||ex)return;
+    css();var b=document.createElement('button');b.id='tfUsersBtn';b.type='button';b.textContent='Users';b.onclick=openUsers;so.parentNode.insertBefore(b,so);
+  }
+  setInterval(ensureBtn,1500);ensureBtn();
+})();
