@@ -2080,23 +2080,45 @@ renderProjects = function () {
   };
 })();
 
-/* ===== Additional items (non-catalogue items per project) — PREVIEW ===== */
+/* ===== Additional items (non-catalogue items per project), with optional photo ===== */
 (function(){
   if(window.__tfExtrasLoaded)return;window.__tfExtrasLoaded=true;
+  var BUCKET='project-extra-photos';
   var QUICK=['Tissue','Garbage bags','Cleaning supplies','Paper towels','Water bottles','Extension cord','Cable ties','Tape','Gloves','Batteries','Cups','Hand soap'];
   var UNITS=['pcs','box','pack','roll','set','bag','bottle'];
   async function load(pid){var r=await sb.from('project_extra_items').select('*').eq('project_id',pid).order('created_at');if(r.error)throw r.error;return r.data||[]}
   window.tfLoadExtraItems=load;
+  window.tfExtraPhotoUrls=async function(rows){
+    var paths=rows.filter(function(r){return r.photo_path}).map(function(r){return r.photo_path});
+    if(!paths.length)return rows;
+    var r=await sb.storage.from(BUCKET).createSignedUrls(paths,3600);
+    (r.data||[]).forEach(function(x){if(x.signedUrl)rows.forEach(function(row){if(row.photo_path===x.path)row.__url=x.signedUrl})});
+    return rows;
+  };
+  window.tfOpenExtraPhoto=function(u){window.open(u,'_blank','noopener')};
+  async function prep(file){
+    if(!file.type||file.type.indexOf('image/')!==0)throw new Error('Please choose an image file.');
+    try{
+      var bmp=await createImageBitmap(file);var sc=Math.min(1,1200/Math.max(bmp.width,bmp.height));
+      var w=Math.max(1,Math.round(bmp.width*sc)),h=Math.max(1,Math.round(bmp.height*sc));
+      var cv=document.createElement('canvas');cv.width=w;cv.height=h;var cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,w,h);cx.drawImage(bmp,0,0,w,h);
+      var b=await new Promise(function(ok){cv.toBlob(ok,'image/jpeg',0.85)});
+      if(b)return b;
+    }catch(e){}
+    return file;
+  }
   function html(pid){
     return '<div class="tfx" data-pid="'+esc(pid)+'" style="margin-top:14px;border-top:1px solid #ddd;padding-top:12px">'+
     '<h3 style="margin:0 0 4px">Additional items</h3>'+
-    '<p class="muted" style="margin:0 0 8px">Items not in the furniture catalogue (tissue, garbage bags…). Saved straight away, no stock check.</p>'+
+    '<p class="muted" style="margin:0 0 8px">Items not in the furniture catalogue (rental items, new items, tissue, garbage bags…). Add a photo if you have one. Saved straight away, no stock check.</p>'+
     '<div class="tfx-list muted">Loading…</div>'+
     '<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center">'+
-    '<input class="tfx-name" list="tfxQuick" placeholder="Item name" style="flex:2;min-width:140px">'+
+    '<input class="tfx-name" list="tfxQuick" placeholder="Item name / description" style="flex:2;min-width:150px">'+
     '<input class="tfx-qty" type="number" min="1" value="1" style="width:70px">'+
     '<select class="tfx-unit">'+UNITS.map(function(u){return '<option>'+u+'</option>'}).join('')+'</select>'+
-    '<input class="tfx-rem" placeholder="Remark (optional)" style="flex:2;min-width:120px">'+
+    '<input class="tfx-rem" placeholder="Remark (optional)" style="flex:2;min-width:120px"></div>'+
+    '<div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px;align-items:center">'+
+    '<label class="muted small">Photo (optional)</label><input class="tfx-photo" type="file" accept="image/*" style="max-width:240px">'+
     '<button class="primary tfx-add" type="button">Add</button></div>'+
     '<datalist id="tfxQuick">'+QUICK.map(function(q){return '<option value="'+esc(q)+'">'}).join('')+'</datalist></div>';
   }
@@ -2104,8 +2126,11 @@ renderProjects = function () {
     var pid=box.dataset.pid,list=box.querySelector('.tfx-list');
     try{
       var rows=await load(pid);
+      try{await window.tfExtraPhotoUrls(rows)}catch(e){}
       list.className='tfx-list';
-      list.innerHTML=rows.length?'<table style="width:100%;min-width:0"><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Remark</th><th></th></tr></thead><tbody>'+rows.map(function(r){return '<tr><td>'+esc(r.name)+'</td><td>'+esc(r.qty)+'</td><td>'+esc(r.unit||'')+'</td><td>'+esc(r.remark||'')+'</td><td><button type="button" class="tfx-del" data-id="'+esc(r.id)+'">Remove</button></td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No additional items yet.</span>';
+      list.innerHTML=rows.length?'<table style="width:100%;min-width:0"><thead><tr><th>Photo</th><th>Item</th><th>Qty</th><th>Unit</th><th>Remark</th><th></th></tr></thead><tbody>'+rows.map(function(r){
+        var ph=r.__url?'<img src="'+r.__url+'" style="width:52px;height:52px;object-fit:cover;border-radius:6px;cursor:pointer" onclick="tfOpenExtraPhoto(this.src)">':'<span class="muted">—</span>';
+        return '<tr><td>'+ph+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.qty)+'</td><td>'+esc(r.unit||'')+'</td><td>'+esc(r.remark||'')+'</td><td><button type="button" class="tfx-del" data-id="'+esc(r.id)+'" data-photo="'+esc(r.photo_path||'')+'">Remove</button></td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No additional items yet.</span>';
     }catch(e){list.textContent='Could not load additional items: '+(e.message||e)}
   }
   function wire(box){
@@ -2113,18 +2138,28 @@ renderProjects = function () {
       var t=ev.target;
       if(t.classList.contains('tfx-add')){
         var name=box.querySelector('.tfx-name').value.trim(),qty=Number(box.querySelector('.tfx-qty').value);
+        var fileEl=box.querySelector('.tfx-photo'),file=fileEl.files&&fileEl.files[0];
         if(!name){toast('Enter an item name');return}
         if(!(qty>0)){toast('Enter a quantity');return}
-        t.disabled=true;
-        var r=await sb.from('project_extra_items').insert({project_id:box.dataset.pid,name:name,qty:qty,unit:box.querySelector('.tfx-unit').value,remark:box.querySelector('.tfx-rem').value.trim()||null});
+        t.disabled=true;var path=null;
+        try{
+          if(file){
+            var blob=await prep(file);
+            path=box.dataset.pid+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';
+            var up=await sb.storage.from(BUCKET).upload(path,blob,{contentType:'image/jpeg',cacheControl:'3600',upsert:false});
+            if(up.error){path=null;throw up.error}
+          }
+          var r=await sb.from('project_extra_items').insert({project_id:box.dataset.pid,name:name,qty:qty,unit:box.querySelector('.tfx-unit').value,remark:box.querySelector('.tfx-rem').value.trim()||null,photo_path:path});
+          if(r.error){if(path){await sb.storage.from(BUCKET).remove([path])}throw r.error}
+          box.querySelector('.tfx-name').value='';box.querySelector('.tfx-rem').value='';box.querySelector('.tfx-qty').value=1;fileEl.value='';
+          refresh(box);
+        }catch(e){toast('Could not add: '+(e.message||e))}
         t.disabled=false;
-        if(r.error){toast('Could not add: '+r.error.message);return}
-        box.querySelector('.tfx-name').value='';box.querySelector('.tfx-rem').value='';box.querySelector('.tfx-qty').value=1;
-        refresh(box);
       }else if(t.classList.contains('tfx-del')){
         t.disabled=true;
         var d=await sb.from('project_extra_items').delete().eq('id',t.dataset.id);
         if(d.error){toast('Could not remove: '+d.error.message);t.disabled=false;return}
+        if(t.dataset.photo){try{await sb.storage.from(BUCKET).remove([t.dataset.photo])}catch(e){}}
         refresh(box);
       }
     });
@@ -2136,8 +2171,6 @@ renderProjects = function () {
     var d=document.createElement('div');d.innerHTML=html(pid);var box=d.firstChild;
     mb.insertBefore(box,mb.lastElementChild);wire(box);
   }
-  var vpd=window.viewProjectDetails;
-
   var os=window.openSelection;
   if(typeof os==='function')window.openSelection=function(){var r=os.apply(this,arguments);try{var s=$('projectSelect');attach(s&&s.value)}catch(e){console.warn(e)}return r};
 })();
@@ -2220,13 +2253,13 @@ renderProjects = function () {
   window.tfProjectDetails=async function(id){
     var p=projects.find(function(x){return x.id===id});if(!p)return;
     var rows=[];bookings.filter(function(b){return b.project_id===id&&b.status!=='cancelled'}).forEach(function(b){bl(b.id).forEach(function(l){rows.push(l)})});
-    var ex=[];try{ex=await window.tfLoadExtraItems(id)}catch(e){}
+    var ex=[];try{ex=await window.tfLoadExtraItems(id);await window.tfExtraPhotoUrls(ex)}catch(e){}
     var f=furn(id);
     var body='<p class="muted">'+esc(p.client_name||'')+' · '+esc(p.start_date||'')+' → '+esc(p.end_date||'')+'</p>'+
       '<h3 style="margin:10px 0 6px">Furniture ('+f.pcs+' pieces, '+f.n+' items)</h3>'+
       (rows.length?'<table style="width:100%;min-width:0"><thead><tr><th>Item</th><th>Qty</th></tr></thead><tbody>'+rows.map(function(l){return '<tr><td><b>'+esc(l.item_code)+'</b> '+esc(l.description||'')+'</td><td>'+esc(l.quantity)+'</td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No furniture booked.</span>')+
       '<h3 style="margin:14px 0 6px">Additional items ('+ex.length+')</h3>'+
-      (ex.length?'<table style="width:100%;min-width:0"><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Remark</th></tr></thead><tbody>'+ex.map(function(r){return '<tr><td>'+esc(r.name)+'</td><td>'+esc(r.qty)+'</td><td>'+esc(r.unit||'')+'</td><td>'+esc(r.remark||'')+'</td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No additional items.</span>');
+      (ex.length?'<table style="width:100%;min-width:0"><thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Remark</th></tr></thead><tbody>'+ex.map(function(r){return '<tr><td>'+(r.__url?'<img src="'+r.__url+'" style="width:44px;height:44px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:8px">':'')+esc(r.name)+'</td><td>'+esc(r.qty)+'</td><td>'+esc(r.unit||'')+'</td><td>'+esc(r.remark||'')+'</td></tr>'}).join('')+'</tbody></table>':'<span class="muted">No additional items.</span>');
     modal('Project details · '+esc(p.project_name),'<div style="max-height:60vh;overflow:auto">'+body+'</div>','<button onclick="closeModal()">Close</button><button class="primary" onclick="exportProjectOrder(\''+id+'\')">Export Form</button>');
   };
   var t=null;new MutationObserver(function(){if(t)return;t=setTimeout(function(){t=null;enhance()},50)}).observe(document.documentElement,{childList:true,subtree:true});
