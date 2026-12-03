@@ -2457,7 +2457,7 @@ renderProjects = function () {
   }
   function roleSel(id,val){return '<select class="tfu-role" data-id="'+esc(id)+'">'+ROLES.map(function(r){return '<option value="'+r[0]+'"'+(r[0]===val?' selected':'')+'>'+r[1]+'</option>'}).join('')+'</select>'}
   function fmt(d){if(!d)return 'never';try{return new Date(d).toLocaleString()}catch(e){return ''}}
-  function gen(){var c='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789',a=new Uint32Array(12),o='';crypto.getRandomValues(a);for(var i=0;i<12;i++)o+=c[a[i]%c.length];return o}
+  function gen(){var c='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789',a=new Uint32Array(6),o='';crypto.getRandomValues(a);for(var i=0;i<6;i++)o+=c[a[i]%c.length];return o}
   async function load(box){
     var list=box.querySelector('.tfu-list');
     try{
@@ -2486,7 +2486,7 @@ renderProjects = function () {
         var n=box.querySelector('.tfu-name').value.trim(),em=box.querySelector('.tfu-email').value.trim(),pw=box.querySelector('.tfu-pw').value,ro=box.querySelector('.tfu-newrole').value;
         if(!n){toast('Enter the full name');return}
         if(!em){toast('Enter the email');return}
-        if(pw.length<8){toast('Password must be at least 8 characters');return}
+        if(pw.length<6){toast('Password must be at least 6 characters');return}
         t.disabled=true;
         try{
           await call({action:'create',full_name:n,email:em,password:pw,role:ro});
@@ -2506,13 +2506,13 @@ renderProjects = function () {
       }
       if(t.classList.contains('tfu-reset')){
         var cell=t.closest('td');
-        cell.innerHTML='<input class="tfu-newpw" type="text" autocomplete="off" placeholder="New password (8+ characters)" style="min-width:150px"> <button type="button" class="tfu-resetsave primary" data-id="'+esc(t.dataset.id)+'">Save</button> <button type="button" class="tfu-cancel">Cancel</button>';
+        cell.innerHTML='<input class="tfu-newpw" type="text" autocomplete="off" placeholder="New password (6+ characters)" style="min-width:150px"> <button type="button" class="tfu-resetsave primary" data-id="'+esc(t.dataset.id)+'">Save</button> <button type="button" class="tfu-cancel">Cancel</button>';
         return;
       }
       if(t.classList.contains('tfu-cancel')){load(box);return}
       if(t.classList.contains('tfu-resetsave')){
         var pw2=t.closest('td').querySelector('.tfu-newpw').value;
-        if(pw2.length<8){toast('Password must be at least 8 characters');return}
+        if(pw2.length<6){toast('Password must be at least 6 characters');return}
         t.disabled=true;
         try{await call({action:'reset_password',user_id:t.dataset.id,password:pw2});toast('Password changed. Give it to the user.')}
         catch(e){toast('Could not change password: '+(e.message||e))}
@@ -2521,7 +2521,7 @@ renderProjects = function () {
     });
   }
   function openUsers(){
-    modal('Users','<div class="tfu"><div class="tfu-list muted">Loading…</div><h3 style="margin:16px 0 4px">Add a user</h3><div class="tfu-add"><input class="tfu-name" placeholder="Full name" autocomplete="off"><input class="tfu-email" type="email" placeholder="Email" autocomplete="off"><input class="tfu-pw" type="text" placeholder="Temporary password (8+ characters)" autocomplete="off"><select class="tfu-newrole">'+ROLES.map(function(r){return '<option value="'+r[0]+'"'+(r[0]==='project_manager'?' selected':'')+'>'+r[1]+'</option>'}).join('')+'</select></div><div style="margin-top:8px"><button type="button" class="tfu-gen">Generate password</button> <button type="button" class="primary tfu-create">Add user</button></div></div>','<button onclick="closeModal()">Close</button>');
+    modal('Users','<div class="tfu"><div class="tfu-list muted">Loading…</div><h3 style="margin:16px 0 4px">Add a user</h3><div class="tfu-add"><input class="tfu-name" placeholder="Full name" autocomplete="off"><input class="tfu-email" type="email" placeholder="Email" autocomplete="off"><input class="tfu-pw" type="text" placeholder="Temporary password (6+ characters)" autocomplete="off"><select class="tfu-newrole">'+ROLES.map(function(r){return '<option value="'+r[0]+'"'+(r[0]==='project_manager'?' selected':'')+'>'+r[1]+'</option>'}).join('')+'</select></div><div style="margin-top:8px"><button type="button" class="tfu-gen">Generate password</button> <button type="button" class="primary tfu-create">Add user</button></div></div>','<button onclick="closeModal()">Close</button>');
     var box=document.querySelector('#modalRoot .tfu');if(!box)return;wire(box);load(box);
   }
   function ensureBtn(){
