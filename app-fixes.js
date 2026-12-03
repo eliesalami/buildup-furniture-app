@@ -835,6 +835,12 @@ renderProjects = function () {
     @media(max-width:430px){.tf-dash-actions{grid-template-columns:1fr}.tf-dash-action{min-height:95px}.tf-dash-head{align-items:flex-start}}
   `;
   document.head.appendChild(style);
+  /* Hide the app's original static dashboard until the role dashboard is ready (no flash while loading). */
+  var loadStyle = document.createElement('style');
+  loadStyle.id = 'tf-dash-loading-style';
+  loadStyle.textContent = '#dashboardView:not([data-tf-ready])>*{visibility:hidden!important}#dashboardView:not([data-tf-ready])::before{content:"Loading…";display:block;color:var(--m);padding:60px 0;text-align:center}';
+  document.head.appendChild(loadStyle);
+  setTimeout(function(){var d=document.getElementById('dashboardView');if(d&&!d.dataset.tfReady)d.dataset.tfReady='1'},10000);
 
   window.renderDashboard = function () {
     const root = $('dashboardView');
@@ -921,6 +927,7 @@ renderProjects = function () {
       + '<div class="tf-dash-recent"><div class="dashboard-section-heading"><h2>'+(isPM?'My Recent Projects':'Recent Projects')+'</h2>'+(isViewer?'':'<button type="button" onclick="dashboardGo(\'projects\')">View all projects →</button>')+'</div><div>'+recentHtml+'</div></div>'
       + '<div class="dashboard-footnote">Your projects and furniture records remain in the existing shared catalogue.</div>'
       + '</div>';
+    root.dataset.tfReady = '1';
   };
 })();
 
