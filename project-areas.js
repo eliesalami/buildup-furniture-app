@@ -128,9 +128,10 @@
   // an item still in General: tick it and choose how many
   function pickRow(l) {
     var left = leftOf(l);
-    return '<label class="tfa-item tfa-pick" data-fid="' + l.fid + '" data-txt="' + E(txt(l)) + '">' + (S.edit ? '<input type="checkbox" class="tfa-chk" data-fid="' + l.fid + '">' : '') +
-      '<div class="tfa-ph">' + photo(l) + '</div><div class="tfa-txt"><div>' + label(l) + '</div><small>' + left + ' in General · booked ' + l.total + others(l, '') + '</small></div>' +
-      (S.edit ? '<div class="tfa-ctl"><input class="tfa-pq" type="number" min="1" max="' + left + '" step="1" inputmode="numeric" data-fid="' + l.fid + '" value="' + left + '"></div>' : '<div class="tfa-ctl"><b>' + left + '</b></div>') + '</label>';
+    return '<label class="tfa-item tfa-pick" data-fid="' + l.fid + '" data-txt="' + E(txt(l)) + '">' + (S.edit ? '<input type="checkbox" class="tfa-chk" data-fid="' + l.fid + '" title="Take all ' + left + '">' : '') +
+      '<div class="tfa-ph">' + photo(l) + '</div><div class="tfa-txt"><div>' + label(l) + '</div><small>Booked ' + l.total + others(l, '') + '</small></div>' +
+      '<div class="tfa-avail"><small>Available</small><b>' + left + '</b></div>' +
+      (S.edit ? '<div class="tfa-want"><small>Qty for this area</small><input class="tfa-pq" type="number" min="0" max="' + left + '" step="1" inputmode="numeric" data-fid="' + l.fid + '" placeholder="0"></div>' : '') + '</label>';
   }
   function assignView() {
     var css = '<style>.tfa-grid{display:grid;grid-template-columns:260px 1fr;gap:14px;align-items:start}.tfa-grid>*{min-width:0}.tfa-areas{border:1px solid #30363a;border-radius:12px;padding:8px;position:sticky;top:0}' +
@@ -139,9 +140,13 @@
       '.tfa-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #30363a;border-radius:12px;margin:0 0 8px}.tfa-item.has{border-color:#5a3a2c;background:rgba(241,90,36,.05)}.tfa-pick{cursor:pointer}.tfa-pick:has(.tfa-chk:checked){border-color:#F15A24;background:rgba(241,90,36,.08)}' +
       '.tfa-chk{width:20px;height:20px;flex:0 0 20px;accent-color:#F15A24}.tfa-ph{width:44px;flex:0 0 44px}.tfa-txt{flex:1;min-width:0}.tfa-txt small{color:#8b949a;font-size:12px}.tfa-ctl{display:flex;gap:6px;align-items:center;flex:0 0 auto}' +
       '.tfa-ctl input,.modalbox .tfa-item .tfa-ctl input{width:76px !important;flex:0 0 76px;text-align:center;font-size:16px;padding:8px 6px}.tfa-ctl button{padding:8px 10px}' +
-      '.tfa-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}.tfa-tools input,.tfa-tools select{padding:8px 10px}.tfa-tools input,#tfaNew,.tfa-ctl input{background:#101214;color:#f5f6f6;border:1px solid #343a3e;border-radius:10px}.tfa-ctl input:focus,#tfaNew:focus,.tfa-tools input:focus{border-color:#F15A24;outline:none}' +
-      '.tfa-sec{display:flex;align-items:center;gap:8px;margin:14px 0 8px;flex-wrap:wrap}.tfa-sec h4{margin:0;flex:1}.tfa-bar{position:sticky;bottom:0;background:#1b1f22;padding:10px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-top:1px solid #30363a}' +
-      '@media(max-width:760px){.tfa-grid{grid-template-columns:1fr}.tfa-areas{position:static}.tfa-arealist{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}.tfa-arealist .tfa-area{flex:0 0 auto;max-width:200px;border-color:#30363a;margin:0}.tfa-tools>*{flex:1 1 auto}.tfa-item{flex-wrap:wrap}.tfa-ctl{margin-left:auto}}</style>';
+      '.tfa-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}.tfa-tools input,.tfa-tools select{padding:8px 10px}.tfa-tools input,#tfaNew,.tfa-ctl input{background:#101214;color:#f5f6f6;border:1px solid #343a3e;border-radius:10px}.tfa-ctl input:focus,#tfaNew:focus,.tfa-tools input:focus{border-color:#F15A24;outline:none}#tfaCopy,#tfaMoveTo{background:#101214;color:#f5f6f6;border:1px solid #343a3e;border-radius:10px;padding:7px 10px}' +
+      '.tfa-avail,.tfa-want{display:flex;flex-direction:column;align-items:center;gap:2px;flex:0 0 auto}.tfa-avail small,.tfa-want small{font-size:10px;color:#8b949a;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}.tfa-avail b{font-size:18px;color:#F15A24;min-width:44px;text-align:center}' +
+      '.modalbox .tfa-item .tfa-want input{width:84px !important;text-align:center;font-size:16px;padding:8px 6px;background:#101214;color:#f5f6f6;border:1px solid #343a3e;border-radius:10px}.tfa-want input:focus{border-color:#F15A24;outline:none}' +
+      '.tfa-part{border-radius:14px;padding:12px;margin:0 0 14px}.tfa-part-here{border:1px solid #5a3a2c;background:rgba(241,90,36,.04)}.tfa-part-gen{border:2px dashed #3d454a;background:#15191b}' +
+      '.tfa-part-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;padding-bottom:8px;border-bottom:1px solid #30363a}.tfa-part-head h4{margin:0;flex:1;font-size:15px}.tfa-part-head .tag{font-size:11px;padding:3px 8px;border-radius:999px;font-weight:700}.tfa-part-here .tag{background:#F15A24;color:#fff}.tfa-part-gen .tag{background:#2c3236;color:#cfd5d8}' +
+      '.tfa-sec{display:flex;align-items:center;gap:8px;margin:14px 0 8px;flex-wrap:wrap}.tfa-sec h4{margin:0;flex:1}.tfa-bar{position:sticky;bottom:0;background:#15191b;padding:10px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-top:1px solid #30363a}' +
+      '@media(max-width:760px){.tfa-item .tfa-txt{flex:1 1 calc(100% - 110px)}.tfa-pick .tfa-avail{margin-left:auto}.tfa-pick .tfa-avail,.tfa-pick .tfa-want{flex-direction:row;gap:8px}.tfa-part{padding:10px}.tfa-part-head select{flex:1 1 100%}.tfa-grid{grid-template-columns:1fr}.tfa-areas{position:static}.tfa-arealist{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}.tfa-arealist .tfa-area{flex:0 0 auto;max-width:200px;border-color:#30363a;margin:0}.tfa-tools>*{flex:1 1 auto}.tfa-item{flex-wrap:wrap}.tfa-ctl{margin-left:auto}}</style>';
     var addBox = S.edit ? '<div style="display:flex;gap:6px;margin-top:8px"><input id="tfaNew" placeholder="New area(s): Majlis, VIP 1, VIP 2" style="flex:1;min-width:0"><button type="button" id="tfaAdd" class="primary">+ Add</button></div>' +
       '<p class="muted" style="font-size:11px;margin:4px 2px 0">Add several at once by separating names with a comma.</p>' : '';
     var leftCol = '<div class="tfa-areas"><div class="tfa-arealist">' + areaRow({ id: GEN, name: 'General items' }) +
@@ -152,20 +157,22 @@
     if (!a) {
       // General items: everything not in an area yet. Tick items and move them to an area.
       var g = areaTotals(GEN);
-      right = '<h3 style="margin:2px 0 4px">General items <span class="muted" style="font-size:13px;font-weight:normal" id="tfa-head-cnt">' + g.items + ' items · ' + g.pcs + ' pieces not in an area</span></h3>' +
-        '<p class="muted" style="margin:0 0 10px;font-size:13px">' + (S.list.length ? 'Tick the items for one area, choose the area below and press <b>Move</b>. What you leave here stays in General items.' : 'Add the project\'s areas on the left first (for example: Reception, Majlis, VIP 1). Then tick items here and move them to an area.') + '</p>' + tools +
+      right = '<div class="tfa-part tfa-part-gen"><div class="tfa-part-head"><span class="tag">GENERAL ITEMS</span><h4>Not assigned yet</h4><span class="muted" style="font-size:13px" id="tfa-head-cnt">' + g.items + ' items · ' + g.pcs + ' pieces</span></div>' +
+        '<p class="muted" style="margin:0 0 10px;font-size:13px">' + (S.list.length ? 'Type how many of each item go to one area (or tick to take all), choose the area below and press <b>Move</b>. What you leave here stays in General items.' : 'Add the project\'s areas on the left first (for example: Reception, Majlis, VIP 1). Then tick items here and move them to an area.') + '</p>' + tools +
         (pool.length ? '<div id="tfaItems">' + pool.map(pickRow).join('') + '<div class="empty" id="tfaNone" style="display:none">No items match.</div></div>' : '<div class="empty">✓ Every item is in an area.</div>') +
-        (S.edit && pool.length && S.list.length ? '<div class="tfa-bar"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="tfaSelAll" class="tfa-chk"> All</label><span class="muted">Move selected to</span><select id="tfaMoveTo">' +
-          S.list.map(function (x) { return '<option value="' + x.id + '">' + E(x.name) + '</option>'; }).join('') + '</select><button type="button" id="tfaMove" class="primary">Move</button><span class="muted" id="tfaSelCnt"></span></div>' : '');
+        (S.edit && pool.length && S.list.length ? '<div class="tfa-bar"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="tfaSelAll" class="tfa-chk"> Take all</label><span class="muted">Move to</span><select id="tfaMoveTo">' +
+          S.list.map(function (x) { return '<option value="' + x.id + '">' + E(x.name) + '</option>'; }).join('') + '</select><button type="button" id="tfaMove" class="primary">Move</button><span class="muted" id="tfaSelCnt"></span></div>' : '') + '</div>';
     } else {
       var t = areaTotals(a.id), here = S.lines.filter(function (l) { return inArea(l.fid, a.id) > 0; });
-      right = '<h3 style="margin:2px 0 8px">' + E(a.name) + ' <span class="muted" id="tfa-head-cnt" style="font-size:13px;font-weight:normal">' + t.items + ' items · ' + t.pcs + ' pieces</span></h3>' + tools +
+      var g2 = areaTotals(GEN);
+      right = tools +
+        '<div class="tfa-part tfa-part-here"><div class="tfa-part-head"><span class="tag">IN THIS AREA</span><h4>' + E(a.name) + '</h4><span class="muted" id="tfa-head-cnt" style="font-size:13px">' + t.items + ' items · ' + t.pcs + ' pieces</span></div>' +
         (here.length ? '<div id="tfaItems">' + here.map(function (l) { return hereRow(l, a); }).join('') + '<div class="empty" id="tfaNone" style="display:none">No items match.</div></div>'
-          : '<div class="empty" style="padding:18px">No items in ' + E(a.name) + ' yet. Add them from General items below.</div>') +
-        (S.edit ? '<div class="tfa-sec"><h4>Add from General items <span class="muted" style="font-weight:normal;font-size:12px">(' + pool.length + ' items available)</span></h4>' +
+          : '<div class="empty" style="padding:14px">Nothing in ' + E(a.name) + ' yet. Choose the quantities in General items below and press <b>Add to ' + E(a.name) + '</b>.</div>') + '</div>' +
+        (S.edit ? '<div class="tfa-part tfa-part-gen"><div class="tfa-part-head"><span class="tag">GENERAL ITEMS</span><h4>Not assigned yet</h4><span class="muted" style="font-size:13px">' + g2.items + ' items · ' + g2.pcs + ' pieces</span>' +
           (S.list.length > 1 ? '<select id="tfaCopy"><option value="">Copy the items of another area…</option>' + S.list.filter(function (x) { return x.id !== a.id; }).map(function (x) { return '<option value="' + x.id + '">' + E(x.name) + '</option>'; }).join('') + '</select>' : '') + '</div>' +
-          (pool.length ? '<div id="tfaPool">' + pool.map(pickRow).join('') + '</div><div class="tfa-bar"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="tfaSelAll" class="tfa-chk"> All</label><button type="button" id="tfaAddSel" class="primary">Add selected to ' + E(a.name) + '</button><span class="muted" id="tfaSelCnt"></span></div>'
-            : '<div class="empty">✓ Nothing left in General items.</div>') : '');
+          (pool.length ? '<p class="muted" style="margin:0 0 8px;font-size:12px">Type how many of each item go to ' + E(a.name) + ' (or tick an item to take all that is available), then press the button.</p><div id="tfaPool">' + pool.map(pickRow).join('') + '</div><div class="tfa-bar"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="tfaSelAll" class="tfa-chk"> Take all</label><button type="button" id="tfaAddSel" class="primary">Add to ' + E(a.name) + '</button><span class="muted" id="tfaSelCnt"></span></div>'
+            : '<div class="empty">✓ Nothing left in General items: every piece is in an area.</div>') + '</div>' : '');
     }
     return css + '<div class="tfa-grid">' + leftCol + '<div>' + right + '</div></div>';
   }
@@ -175,7 +182,8 @@
     var n = document.getElementById('tfaNone'); if (n) n.style.display = any || !document.querySelector('#tfaItems .tfa-item') ? 'none' : '';
   }
   function selCount() {
-    var n = document.querySelectorAll('#modalRoot .tfa-chk[data-fid]:checked').length, e = document.getElementById('tfaSelCnt'); if (e) e.textContent = n ? n + ' selected' : '';
+    var n = 0, pcs = 0; document.querySelectorAll('#modalRoot .tfa-pq').forEach(function (q) { var v = Math.floor(Number(q.value) || 0); if (v > 0) { n++; pcs += v; } });
+    var e = document.getElementById('tfaSelCnt'); if (e) e.textContent = n ? n + ' item' + (n > 1 ? 's' : '') + ' · ' + pcs + ' pieces chosen' : '';
   }
   // refresh the numbers of one item and the area list without redrawing (the cursor stays in the box)
   function refresh(fid) {
@@ -295,35 +303,41 @@
       };
     });
     var find = box.querySelector('#tfaFind'); if (find) find.oninput = function () { S.find = find.value.trim(); filterRows(); };
+    function pq(f) { return box.querySelector('.tfa-pq[data-fid="' + CSS.escape(f) + '"]'); }
+    function chk(f) { return box.querySelector('.tfa-chk[data-fid="' + CSS.escape(f) + '"]'); }
     box.querySelectorAll('.tfa-pq').forEach(function (inp) {
       inp.onclick = function (e) { e.stopPropagation(); };
       inp.oninput = function () {
         var max = Number(inp.max) || 0, v = Math.floor(Number(inp.value) || 0);
-        if (v > max) { inp.value = max; toast('Only ' + max + ' in General items.'); }
-        var c = box.querySelector('.tfa-chk[data-fid="' + CSS.escape(inp.dataset.fid) + '"]'); if (c && v > 0) { c.checked = true; selCount(); }
+        if (v > max) { v = max; inp.value = max; toast('Only ' + max + ' available.'); }
+        var c = chk(inp.dataset.fid); if (c) c.checked = v > 0;
+        selCount();
       };
     });
-    box.querySelectorAll('.tfa-chk[data-fid]').forEach(function (c) { c.onchange = selCount; });
+    box.querySelectorAll('.tfa-chk[data-fid]').forEach(function (c) {
+      c.onchange = function () { var q = pq(c.dataset.fid); if (q) q.value = c.checked ? q.max : ''; selCount(); };
+    });
     var all = box.querySelector('#tfaSelAll'); if (all) all.onchange = function () {
-      box.querySelectorAll('.tfa-chk[data-fid]').forEach(function (c) { var r = c.closest('.tfa-item'); if (!r || r.style.display !== 'none') c.checked = all.checked; }); selCount();
+      box.querySelectorAll('.tfa-chk[data-fid]').forEach(function (c) { var r = c.closest('.tfa-item'); if (r && r.style.display === 'none') return; c.checked = all.checked; var q = pq(c.dataset.fid); if (q) q.value = all.checked ? q.max : ''; });
+      selCount();
     };
     function moveSelected(aid) {
       var n = 0;
-      box.querySelectorAll('.tfa-chk[data-fid]:checked').forEach(function (c) {
-        var f = c.dataset.fid, l = S.lines.find(function (x) { return x.fid === f; }); if (!l) return;
-        var q = box.querySelector('.tfa-pq[data-fid="' + CSS.escape(f) + '"]'), want = Math.min(leftOf(l), Math.max(0, Math.floor(Number(q && q.value) || 0)));
+      box.querySelectorAll('.tfa-pq').forEach(function (q) {
+        var f = q.dataset.fid, l = S.lines.find(function (x) { return x.fid === f; }); if (!l) return;
+        var want = Math.min(leftOf(l), Math.max(0, Math.floor(Number(q.value) || 0)));
         if (want > 0) { setQty(f, aid, inArea(f, aid) + want); n++; }
       });
       return n;
     }
     var addSel = box.querySelector('#tfaAddSel'); if (addSel) addSel.onclick = function () {
       var a = curArea(); if (!a) return; var n = moveSelected(a.id);
-      if (!n) { toast('Tick the items you want to add first.'); return; }
+      if (!n) { toast('Type how many you need for this area first (or tick an item to take all).'); return; }
       toast(n + ' item(s) added to ' + a.name); S.find = ''; draw(); autosave();
     };
     var mv = box.querySelector('#tfaMove'); if (mv) mv.onclick = function () {
       var to = (box.querySelector('#tfaMoveTo') || {}).value, a = S.list.find(function (x) { return x.id === to; }); if (!a) return;
-      var n = moveSelected(a.id); if (!n) { toast('Tick the items you want to move first.'); return; }
+      var n = moveSelected(a.id); if (!n) { toast('Type how many to move first (or tick an item to take all).'); return; }
       toast(n + ' item(s) moved to ' + a.name); draw(); autosave();
     };
     var cp = box.querySelector('#tfaCopy'); if (cp) cp.onchange = function () {
