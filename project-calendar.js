@@ -313,22 +313,23 @@
   document.body.classList.remove('tf-catalog-active');
   window.scrollTo(0,0);
  };
- const open=()=>{
-  // Add a same-document history entry so the browser Back button closes the schedule.
-  if(!history.state||history.state.tfProjectCalendar!==true){
-   history.pushState({...history.state,tfProjectCalendar:true},'',location.href);
-  }
-  showCalendar();
+ // Back button steps are recorded by project-nav.js; the schedule is one page step ({tf:{p:'calendar'}}).
+ const onCal=st=>!!(st&&st.tf&&st.tf.p==='calendar');
+ const hideCalendar=()=>{
+  const appShell=document.getElementById('app');
+  root.classList.add('hidden');
+  root.style.setProperty('display','none','important');
+  if(appShell){appShell.classList.remove('hidden');appShell.style.removeProperty('display');}
+  document.body.classList.remove('tf-catalog-active');
  };
+ const open=()=>{showCalendar();};
  window.addEventListener('popstate',e=>{
-  // The calendar is a temporary in-app view. Any Back navigation away from
-  // its history entry must restore the dashboard, even if another helper has
-  // already toggled the calendar's hidden class.
-  if(e.state&&e.state.tfProjectCalendar===true){showCalendar();}
-  else{restoreDashboard();}
+  // Going back to the schedule shows it; going back anywhere else only hides it (project-nav.js opens the right page).
+  if(onCal(e.state)){showCalendar();}
+  else if(!root.classList.contains('hidden')){hideCalendar();}
  },true);
  window.addEventListener('pageshow',()=>{
-  if(!history.state||history.state.tfProjectCalendar!==true){
+  if(!onCal(history.state)){
    if(!root.classList.contains('hidden'))restoreDashboard();
   }
  });
@@ -336,7 +337,7 @@
  window.tfOpenProjectCalendar=open;
  root.addEventListener('click',e=>{
   const back=e.target.closest('#tfcal-back');
-  if(back){if(history.state&&history.state.tfProjectCalendar===true)history.back();else restoreDashboard();return;}
+  if(back){restoreDashboard();return;}
   const view=e.target.closest('[data-tfcal-view]');
   if(view){state.view=view.dataset.tfcalView;render();return;}
   const prev=e.target.closest('#tfcal-prev');

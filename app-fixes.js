@@ -225,7 +225,8 @@ saveBooking=async function(){const hadSelection=Object.keys(selection).length>0;
     if(row)row.classList.toggle('hidden',!active);
     ['projectSelect','startDate','endDate'].forEach(id=>{const field=$(id)?.closest('.field');if(field)field.classList.toggle('hidden',!active);});
   }
-  function tfRecordPage(page){history.pushState({tfApp:true,tfPage:page},'',location.href);}
+  // Back button: handled by project-nav.js (every page and window is one step). Nothing recorded here any more.
+  function tfRecordPage(page){}
   const tfNavDashboard=navDashboard;
   navDashboard=function(){tfRecordPage('dashboard');tfNavDashboard();tfApplyContextVisibility();};
   const tfNavProjects=navProjects;
@@ -248,14 +249,6 @@ saveBooking=async function(){const hadSelection=Object.keys(selection).length>0;
   loadProject=function(id){const result=tfLoadProject(id);tfApplyContextVisibility();return result;};
   const tfClearProject=clearProject;
   clearProject=function(){const result=tfClearProject();tfApplyContextVisibility();return result;};
-  history.replaceState({tfApp:true,tfPage:'dashboard'},'',location.href);
-  history.pushState({tfApp:true,tfPage:'dashboard'},'',location.href);
-  window.addEventListener('popstate',function(event){
-    if(window.__tfActiveWork&&window.__tfActiveWork()&&!(window.__tfAllowNav&&window.__tfAllowNav())){try{history.pushState({tfWorkGuardV2:true,nonce:Date.now()},'',location.href)}catch(e){}if(typeof toast==='function')toast('Your work is not saved yet. Save it or cancel the project before going back.');return;}
-    const page=event.state&&event.state.tfApp?event.state.tfPage:'dashboard';
-    (tfPageFns[page]||tfPageFns.dashboard)();tfApplyContextVisibility();
-    if(page==='dashboard'&&event.state&&event.state.tfApp)history.pushState({tfApp:true,tfPage:'dashboard'},'',location.href);
-  });
   tfApplyContextVisibility();
 })();
 

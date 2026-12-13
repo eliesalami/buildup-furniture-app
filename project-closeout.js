@@ -146,7 +146,7 @@
   function wrapNav() {
     if (typeof navProjects !== 'function' || navProjects.__tfc) return;
     var base = navProjects, w = function () { if (!keep) { S.tab = 'active'; S.q = ''; } return base.apply(this, arguments); };
-    w.__tfc = true; navProjects = w; window.navProjects = w;
+    Object.keys(base).forEach(function (k) { w[k] = base[k]; }); w.__tfc = true; navProjects = w; window.navProjects = w;
   }
   var TABS = [['finished', '🏁 Finished'], ['completed', '✅ Completed']];
   function match(p) {
@@ -170,7 +170,7 @@
       var on = S.tab === t[0];
       return '<button type="button" class="tfc-tab' + (on ? ' primary' : '') + '" data-t="' + t[0] + '" style="' + (on ? 'background:#F15A24;border-color:#F15A24;color:#fff' : '') + '">' + t[1] + ' <span style="opacity:.75">(' + n[t[0]] + ')</span></button>';
     }).join('')) + '<div class="grow"></div><input id="tfcSearch" type="search" placeholder="Search name, client or reference…" value="' + E(S.q) + '" style="min-width:240px">';
-    b.querySelectorAll('.tfc-tab').forEach(function (x) { x.onclick = function () { S.tab = x.dataset.t; renderProjects(); }; });
+    b.querySelectorAll('.tfc-tab').forEach(function (x) { x.onclick = function () { window.tfProjectsTab(x.dataset.t); }; });
     var s = b.querySelector('#tfcSearch');
     s.oninput = function () { S.q = s.value.trim(); renderProjects(); };
     if (focused) { s.focus(); try { s.setSelectionRange(pos, pos); } catch (e) {} }

@@ -52,7 +52,7 @@
     var p = proj(id); if (!p) return;
     var a = readAreas(p);
     var lines = projectLines(id).concat(await extraLines(id));
-    S = { id: id, list: JSON.parse(JSON.stringify(a.list)), alloc: JSON.parse(JSON.stringify(a.alloc)), lines: lines, view: 'assign', quick: (a.list[0] || {}).id || '', edit: canEdit(p) };
+    S = { id: id, list: JSON.parse(JSON.stringify(a.list)), alloc: JSON.parse(JSON.stringify(a.alloc)), lines: lines, view: 'assign', quick: (a.list[0] || {}).id || '', cur: (a.list[0] || {}).id || '', find: '', show: 'open', edit: canEdit(p) };
     draw();
   };
 
@@ -85,7 +85,7 @@
 
     var body = '<p class="muted" style="margin:4px 0">' + E(p.client_name || '') + ' · ' + S.lines.length + ' items · ' + totalPcs + ' pieces' +
       (S.list.length ? ' · <span style="color:' + (notAssigned ? '#aab3b8' : '#58c27d') + '">' + (notAssigned ? notAssigned + ' pieces not in an area (listed under General items)' : 'all pieces are in areas') + '</span>' : '') + '</p>' +
-      areasBar +
+      '' +
       '<div class="row" style="gap:6px;margin:6px 0 10px">' + tab('assign', S.edit ? 'Assign quantities' : 'Quantities') + tab('area', 'List by area') + tab('item', 'Picking list (by item)') + '</div>';
 
     if (!S.lines.length) body += '<div class="empty">This project has no booked furniture or additional items yet. Add them first, then split them by area here.</div>';
@@ -100,24 +100,95 @@
     wire();
   }
 
+  // ---------- Assign: one area at a time (works for 2 areas or 30) ----------
+  function inArea(fid, aid) { return Number((S.alloc[fid] || {})[aid]) || 0; }
+  function areaTotals(aid) { var it = 0, pc = 0; S.lines.forEach(function (l) { var q = inArea(l.fid, aid); if (q) { it++; pc += q; } }); return { items: it, pcs: pc }; }
+  function curArea() { return S.list.find(function (a) { return a.id === S.cur; }) || S.list[0] || null; }
+  function rowVisible(l) {
+    var a = curArea(); if (!a) return true;
+    var here = inArea(l.fid, a.id), left = l.total - assigned(l.fid);
+    if (S.show === 'here' && !here) return false;
+    if (S.show === 'open' && !here && left <= 0) return false;
+    if (S.find) { var t = (l.code + ' ' + l.desc).toLowerCase(); if (t.indexOf(S.find.toLowerCase()) < 0) return false; }
+    return true;
+  }
+  function areaRow(a) {
+    var t = areaTotals(a.id), on = a.id === (curArea() || {}).id;
+    return '<div class="tfa-area' + (on ? ' on' : '') + '" data-a="' + a.id + '">' +
+      '<div class="tfa-area-main"><b>' + E(a.name) + '</b><small id="tfa-cnt-' + a.id + '">' + (t.items ? t.items + ' items · ' + t.pcs + ' pcs' : 'empty') + '</small></div>' +
+      (S.edit ? '<button type="button" class="tfa-ren" data-a="' + a.id + '" title="Rename">✎</button><button type="button" class="tfa-del" data-a="' + a.id + '" title="Remove area">✕</button>' : '') + '</div>';
+  }
+  function others(l, aid) {
+    var o = S.list.filter(function (a) { return a.id !== aid && inArea(l.fid, a.id); }).map(function (a) { return E(a.name) + ' ' + inArea(l.fid, a.id); });
+    return o.length ? 'Also in: ' + o.join(', ') : '';
+  }
+  function itemRow(l, a) {
+    var here = inArea(l.fid, a.id), left = l.total - assigned(l.fid);
+    return '<div class="tfa-item' + (here ? ' has' : '') + '" data-fid="' + l.fid + '"' + (rowVisible(l) ? '' : ' style="display:none"') + '>' +
+      '<div class="tfa-ph">' + photo(l) + '</div>' +
+      '<div class="tfa-txt"><div>' + label(l) + '</div><small id="tfa-info-' + l.fid + '">' + infoText(l, a) + '</small></div>' +
+      (S.edit ? '<div class="tfa-ctl"><input class="tfa-q" type="number" min="0" step="1" inputmode="numeric" data-fid="' + l.fid + '" data-a="' + a.id + '" value="' + (here || '') + '" placeholder="0">' +
+        '<button type="button" class="tfa-plus" data-fid="' + l.fid + '" title="Put everything still left here"' + (left > 0 ? '' : ' disabled') + '>+' + Math.max(0, left) + '</button></div>'
+        : '<div class="tfa-ctl"><b>' + here + '</b></div>') + '</div>';
+  }
+  function infoText(l, a) {
+    var left = l.total - assigned(l.fid), o = others(l, a.id);
+    return 'Booked ' + l.total + ' · ' + (left > 0 ? '<span style="color:#F15A24">' + left + ' still to assign</span>' : '<span style="color:#58c27d">all assigned</span>') + (o ? ' · ' + o : '');
+  }
   function assignView() {
-    if (!S.list.length) return '<div class="empty">Add the project\'s areas above (for example Reception, Main Hall, VIP Lounge). Then type how many of each item go to each area.</div>';
-    var quick = S.edit ? '<div class="row" style="gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap"><span class="muted">Put the rest in:</span><select id="tfaQuick">' +
-      S.list.map(function (a) { return '<option value="' + a.id + '"' + (a.id === S.quick ? ' selected' : '') + '>' + E(a.name) + '</option>'; }).join('') +
-      '</select><button type="button" id="tfaFillAll">Fill all remaining</button><span class="muted" style="font-size:12px">or press → on one row</span></div>' : '';
-    var th = 'position:sticky;top:0;background:#1b1f22;z-index:1';
-    return quick + '<table style="width:100%;min-width:0"><thead><tr><th style="' + th + '"></th><th style="' + th + '">Item</th><th style="' + th + ';text-align:center">Booked</th>' +
-      S.list.map(function (a) { return '<th style="' + th + ';text-align:center;min-width:80px">' + E(a.name) + '</th>'; }).join('') +
-      '<th style="' + th + ';text-align:center">General</th></tr></thead><tbody>' +
-      S.lines.map(function (l) {
-        var al = S.alloc[l.fid] || {};
-        return '<tr><td>' + photo(l) + '</td><td>' + label(l) + '</td><td style="text-align:center"><b>' + l.total + '</b></td>' +
-          S.list.map(function (a) {
-            var v = Number(al[a.id]) || 0;
-            return '<td style="text-align:center">' + (S.edit ? '<input class="tfa-q" type="number" min="0" step="1" inputmode="numeric" data-fid="' + l.fid + '" data-a="' + a.id + '" value="' + (v || '') + '" placeholder="0" style="width:64px;text-align:center">' : (v || '<span class="muted">0</span>')) + '</td>';
-          }).join('') +
-          '<td style="text-align:center;white-space:nowrap" id="tfa-left-' + l.fid + '">' + leftCell(l) + '</td></tr>';
-      }).join('') + '</tbody></table>';
+    var css = '<style>.tfa-grid{display:grid;grid-template-columns:260px 1fr;gap:14px;align-items:start}.tfa-areas{border:1px solid #30363a;border-radius:12px;padding:8px;position:sticky;top:0}' +
+      '.tfa-area{display:flex;align-items:center;gap:4px;padding:8px 8px;border-radius:10px;cursor:pointer;border:1px solid transparent}.tfa-area:hover{background:#22272b}.tfa-area.on{background:rgba(241,90,36,.12);border-color:#F15A24}' +
+      '.tfa-area-main{flex:1;min-width:0}.tfa-area-main b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tfa-area-main small{color:#8b949a;font-size:11px}.tfa-area button{padding:2px 7px;min-height:0;font-size:12px}' +
+      '.tfa-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid #30363a;border-radius:12px;margin:0 0 8px}.tfa-item.has{border-color:#5a3a2c;background:rgba(241,90,36,.05)}' +
+      '.tfa-ph{width:44px;flex:0 0 44px}.tfa-txt{flex:1;min-width:0}.tfa-txt small{color:#8b949a;font-size:12px}.tfa-ctl{display:flex;gap:6px;align-items:center;flex:0 0 auto}' +
+      '.tfa-ctl input{width:70px;text-align:center;font-size:16px;padding:8px 6px}.tfa-ctl button{min-width:52px;padding:8px 8px}' +
+      '.tfa-tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}.tfa-tools input,.tfa-tools select{padding:8px 10px}' +
+      '.tfa-grid>*{min-width:0}.modalbox .tfa-item .tfa-ctl input{width:84px !important;flex:0 0 84px}@media(max-width:760px){.tfa-grid{grid-template-columns:1fr}.tfa-tools>*{flex:1 1 auto}.tfa-item{flex-wrap:wrap}.tfa-ctl{margin-left:auto}.tfa-areas{position:static;max-height:none}.tfa-arealist{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}.tfa-arealist .tfa-area{flex:0 0 auto;max-width:200px;border-color:#30363a}.tfa-tools input{flex:1 1 100%}}</style>';
+    var addBox = S.edit ? '<div style="display:flex;gap:6px;margin-top:8px"><input id="tfaNew" placeholder="New area(s): Majlis, VIP 1, VIP 2" style="flex:1;min-width:0"><button type="button" id="tfaAdd" class="primary">+ Add</button></div>' +
+      '<p class="muted" style="font-size:11px;margin:4px 2px 0">Add several at once by separating names with a comma.</p>' : '';
+    var genPcs = 0; S.lines.forEach(function (l) { genPcs += Math.max(0, l.total - assigned(l.fid)); });
+    var left = '<div class="tfa-areas"><div class="muted" style="font-size:11px;letter-spacing:.05em;text-transform:uppercase;margin:2px 4px 6px">Areas (' + S.list.length + ')</div>' +
+      '<div class="tfa-arealist">' + S.list.map(areaRow).join('') + '</div>' + addBox +
+      '<p id="tfa-gen" class="muted" style="font-size:12px;margin:10px 4px 2px">' + (genPcs ? '<b style="color:#F15A24">' + genPcs + '</b> pieces not in an area yet (they go to General items)' : '<span style="color:#58c27d">✓ every piece is in an area</span>') + '</p></div>';
+    if (!S.list.length) return css + '<div class="tfa-grid">' + left + '<div class="empty">Add the project\'s areas on the left (for example: Reception, Majlis, VIP 1, VIP 2). Then choose an area and type how many of each item go there.</div></div>';
+    var a = curArea();
+    var cnt = function (k) { return S.lines.filter(function (l) { var h = inArea(l.fid, a.id), r = l.total - assigned(l.fid); return k === 'all' ? true : k === 'here' ? h > 0 : (h > 0 || r > 0); }).length; };
+    var tools = '<div class="tfa-tools"><input id="tfaFind" type="search" placeholder="Search code or name…" value="' + E(S.find) + '" style="min-width:180px">' +
+      '<select id="tfaShow"><option value="open"' + (S.show === 'open' ? ' selected' : '') + '>In this area + still to assign (' + cnt('open') + ')</option><option value="here"' + (S.show === 'here' ? ' selected' : '') + '>Only in this area (' + cnt('here') + ')</option><option value="all"' + (S.show === 'all' ? ' selected' : '') + '>All items (' + cnt('all') + ')</option></select>' +
+      (S.edit ? '<button type="button" id="tfaFillHere" title="Put everything that is still left into this area">Put all remaining here</button>' +
+        (S.list.length > 1 ? '<select id="tfaCopy"><option value="">Copy from another area…</option>' + S.list.filter(function (x) { return x.id !== a.id; }).map(function (x) { return '<option value="' + x.id + '">' + E(x.name) + '</option>'; }).join('') + '</select>' : '') : '') + '</div>';
+    var t = areaTotals(a.id);
+    var right = '<div><h3 style="margin:2px 0 8px">' + E(a.name) + ' <span class="muted" id="tfa-head-cnt" style="font-size:13px;font-weight:normal">' + t.items + ' items · ' + t.pcs + ' pieces</span></h3>' + tools +
+      '<div id="tfaItems">' + S.lines.map(function (l) { return itemRow(l, a); }).join('') + '<div class="empty" id="tfaNone" style="display:none">No items match.</div></div></div>';
+    return css + '<div class="tfa-grid">' + left + right + '</div>';
+  }
+  // refresh the numbers without redrawing (the cursor stays in the box)
+  function refresh(fid) {
+    var a = curArea(); if (!a) return;
+    S.list.forEach(function (x) { var e = document.getElementById('tfa-cnt-' + x.id); if (e) { var t = areaTotals(x.id); e.textContent = t.items ? t.items + ' items · ' + t.pcs + ' pcs' : 'empty'; } });
+    var h = document.getElementById('tfa-head-cnt'); if (h) { var t2 = areaTotals(a.id); h.textContent = t2.items + ' items · ' + t2.pcs + ' pieces'; }
+    var g = document.getElementById('tfa-gen'); if (g) { var gp = 0; S.lines.forEach(function (l) { gp += Math.max(0, l.total - assigned(l.fid)); }); g.innerHTML = gp ? '<b style="color:#F15A24">' + gp + '</b> pieces not in an area yet (they go to General items)' : '<span style="color:#58c27d">✓ every piece is in an area</span>'; }
+    S.lines.forEach(function (l) {
+      if (fid && l.fid !== fid) return;
+      var info = document.getElementById('tfa-info-' + l.fid); if (info) info.innerHTML = infoText(l, a);
+      var row = document.querySelector('.tfa-item[data-fid="' + CSS.escape(l.fid) + '"]'); if (!row) return;
+      row.classList.toggle('has', inArea(l.fid, a.id) > 0);
+      var left = l.total - assigned(l.fid), plus = row.querySelector('.tfa-plus'); if (plus) { plus.textContent = '+' + Math.max(0, left); plus.disabled = left <= 0; }
+    });
+  }
+  function filterRows() {
+    var any = false;
+    S.lines.forEach(function (l) { var row = document.querySelector('.tfa-item[data-fid="' + CSS.escape(l.fid) + '"]'); if (row) { var v = rowVisible(l); row.style.display = v ? '' : 'none'; any = any || v; } });
+    var n = document.getElementById('tfaNone'); if (n) n.style.display = any ? 'none' : '';
+  }
+  function setQtySilent(fid, aid, v) { var t = window.toast; window.toast = function () {}; try { return setQty(fid, aid, v); } finally { window.toast = t; } }
+  function setQty(fid, aid, v) {
+    var ln = S.lines.find(function (x) { return x.fid === fid; }); if (!ln) return 0;
+    var other = 0; S.list.forEach(function (a) { if (a.id !== aid) other += inArea(fid, a.id); });
+    var max = Math.max(0, ln.total - other); v = Math.max(0, Math.floor(Number(v) || 0));
+    if (v > max) { v = max; toast('Only ' + max + ' left to assign for ' + (ln.code || 'this item') + ' (' + ln.total + ' booked).'); }
+    S.alloc[fid] = S.alloc[fid] || {}; if (v) S.alloc[fid][aid] = v; else delete S.alloc[fid][aid];
+    return v;
   }
 
   function areaGroups() {
@@ -163,9 +234,15 @@
     box.querySelectorAll('.tfa-tab').forEach(function (b) { b.onclick = function () { S.view = b.dataset.v; draw(); }; });
     var add = box.querySelector('#tfaAdd'), nw = box.querySelector('#tfaNew');
     function addArea() {
-      var n = String(nw.value || '').trim(); if (!n) { nw.focus(); return; }
-      if (S.list.some(function (a) { return a.name.trim().toLowerCase() === n.toLowerCase(); })) { toast('This area already exists.'); return; }
-      var a = { id: newId(), name: n }; S.list.push(a); if (!S.quick) S.quick = a.id; S.view = 'assign'; draw();
+      var names = String(nw.value || '').split(/[,\n;]/).map(function (x) { return x.trim(); }).filter(Boolean); if (!names.length) { nw.focus(); return; }
+      var added = null, dup = [];
+      names.forEach(function (n) {
+        if (S.list.some(function (a) { return a.name.trim().toLowerCase() === n.toLowerCase(); })) { dup.push(n); return; }
+        var a = { id: newId(), name: n }; S.list.push(a); if (!added) added = a;
+      });
+      if (dup.length) toast('Already there: ' + dup.join(', '));
+      if (!added) return;
+      if (!S.quick) S.quick = added.id; S.cur = added.id; S.view = 'assign'; draw();
       var again = document.querySelector('#tfaNew'); if (again) again.focus();
     }
     if (add) add.onclick = addArea;
@@ -182,21 +259,50 @@
         S.list = S.list.filter(function (x) { return x.id !== a.id; });
         Object.keys(S.alloc).forEach(function (f) { delete S.alloc[f][a.id]; });
         if (S.quick === a.id) S.quick = (S.list[0] || {}).id || '';
+        if (S.cur === a.id) S.cur = (S.list[0] || {}).id || '';
         draw();
       };
     });
     box.querySelectorAll('.tfa-q').forEach(function (inp) {
       inp.oninput = function () {
-        var f = inp.dataset.fid, v = Math.max(0, Math.floor(Number(inp.value) || 0));
-        var ln = S.lines.find(function (x) { return x.fid === f; }), other = 0, al0 = S.alloc[f] || {};
-        S.list.forEach(function (a) { if (a.id !== inp.dataset.a) other += Number(al0[a.id]) || 0; });
-        var max = ln ? Math.max(0, ln.total - other) : v;
-        if (v > max) { v = max; inp.value = max || ''; toast('Only ' + max + ' left to assign for this item (' + (ln ? ln.total : 0) + ' booked).'); }
-        S.alloc[f] = S.alloc[f] || {}; if (v) S.alloc[f][inp.dataset.a] = v; else delete S.alloc[f][inp.dataset.a];
-        var l = S.lines.find(function (x) { return x.fid === f; }), c = document.getElementById('tfa-left-' + f);
-        if (l && c) { c.innerHTML = leftCell(l); wireFill(c); }
+        var v = setQty(inp.dataset.fid, inp.dataset.a, inp.value);
+        if (String(v || '') !== String(inp.value) && inp.value !== '') inp.value = v || '';
+        refresh(inp.dataset.fid);
       };
     });
+    box.querySelectorAll('.tfa-plus').forEach(function (b) {
+      b.onclick = function () {
+        var a = curArea(); if (!a) return; var f = b.dataset.fid, l = S.lines.find(function (x) { return x.fid === f; }); if (!l) return;
+        var v = setQty(f, a.id, inArea(f, a.id) + Math.max(0, l.total - assigned(f)));
+        var inp = box.querySelector('.tfa-q[data-fid="' + CSS.escape(f) + '"]'); if (inp) inp.value = v || '';
+        refresh(f);
+      };
+    });
+    box.querySelectorAll('.tfa-area').forEach(function (row) {
+      row.onclick = function (e) { if (e.target.closest('button')) return; S.cur = row.dataset.a; draw(); };
+    });
+    box.querySelectorAll('.tfa-ren').forEach(function (b) {
+      b.onclick = function () {
+        var a = S.list.find(function (x) { return x.id === b.dataset.a; }); if (!a) return;
+        var n = prompt('Area name', a.name); if (n == null) return; n = n.trim(); if (!n) return;
+        if (S.list.some(function (x) { return x.id !== a.id && x.name.trim().toLowerCase() === n.toLowerCase(); })) { toast('This area already exists.'); return; }
+        a.name = n; draw();
+      };
+    });
+    var find = box.querySelector('#tfaFind'); if (find) find.oninput = function () { S.find = find.value.trim(); filterRows(); };
+    var show = box.querySelector('#tfaShow'); if (show) show.onchange = function () { S.show = show.value; filterRows(); };
+    var fh = box.querySelector('#tfaFillHere'); if (fh) fh.onclick = function () {
+      var a = curArea(); if (!a) return; var n = 0;
+      S.lines.forEach(function (l) { if (!rowVisible(l)) return; var r = l.total - assigned(l.fid); if (r > 0) { setQty(l.fid, a.id, inArea(l.fid, a.id) + r); n++; } });
+      toast(n ? n + ' item(s) put in ' + a.name : 'Nothing left to assign.'); draw();
+    };
+    var cp = box.querySelector('#tfaCopy'); if (cp) cp.onchange = function () {
+      var a = curArea(), from = cp.value; if (!a || !from) return; var n = 0, short = 0;
+      S.lines.forEach(function (l) { var want = inArea(l.fid, from); if (!want || inArea(l.fid, a.id) >= want) return; var got = setQtySilent(l.fid, a.id, want); n++; if (got < want) short++; });
+      var src = (S.list.find(function (x) { return x.id === from; }) || {}).name || '';
+      toast(n ? 'Copied ' + n + ' item(s) from ' + src + (short ? ' · ' + short + ' could not be copied in full (not enough booked)' : '') : 'Nothing to copy from ' + src + '.');
+      draw();
+    };
     var q = box.querySelector('#tfaQuick'); if (q) q.onchange = function () { S.quick = q.value; };
     var all = box.querySelector('#tfaFillAll'); if (all) all.onclick = function () { S.lines.forEach(fillRest); draw(); };
     wireFill(box);

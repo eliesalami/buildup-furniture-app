@@ -300,13 +300,13 @@
     var v = ensureView(); if (!v) return;
     if (!R.tab) {
       v.innerHTML = home();
-      v.querySelectorAll('.tfr-card').forEach(function (b) { b.onclick = function () { R.tab = b.dataset.k; render(); window.scrollTo(0, 0); }; });
+      v.querySelectorAll('.tfr-card').forEach(function (b) { b.onclick = function () { window.tfOpenReports(b.dataset.k); }; });
       return;
     }
     var rep = REPORTS.find(function (r) { return r.k === R.tab; }) || REPORTS[0];
     v.innerHTML = '<div class="row"><button type="button" id="tfrBack">← All reports</button><h1 class="grow" style="margin-left:10px">' + rep.ico + ' ' + E(rep.name) + '</h1><button type="button" id="tfrCsv">⇩ Download Excel' + (R.tab === 'pm' ? '' : ' (with photos)') + '</button></div>' +
       '<div class="panel"><div class="row" id="tfrTools" style="gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px;justify-content:flex-end"></div><div id="tfrBody"><div class="empty">Loading…</div></div></div>';
-    v.querySelector('#tfrBack').onclick = function () { R.tab = null; render(); };
+    v.querySelector('#tfrBack').onclick = function () { window.tfOpenReports(); };
     var dl = v.querySelector('#tfrCsv'); dl.onclick = function () { if (R.export && !dl.disabled) excel(R.export, dl); };
     try {
       var out = await body();
