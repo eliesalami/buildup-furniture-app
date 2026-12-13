@@ -1,4 +1,4 @@
-/* ===== Reports (Owner / Manager): most used, not used, projects created per PM, highest value items ===== */
+/* ===== Reports (Owner / Manager): most used, not used, project manager record, highest value, damaged & missing ===== */
 (function () {
   if (window.__tfReports) return; window.__tfReports = true;
   function E(s) { try { return esc(s); } catch (e) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); } }
@@ -151,7 +151,7 @@
   }
   function bar(pct) { return '<div style="display:flex;align-items:center;gap:6px"><div style="flex:1;min-width:60px;height:8px;background:#2a3034;border-radius:4px;overflow:hidden"><div style="width:' + pct + '%;height:100%;background:#F15A24"></div></div><span class="small">' + pct + '%</span></div>'; }
 
-  // ---------- 3. projects created per PM ----------
+  // ---------- 3. project manager record ----------
   var people = null;
   async function loadPeople() {
     if (people) return people;
@@ -221,7 +221,7 @@
   var REPORTS = [
     { k: 'used', ico: '⭐', name: 'Most used items', desc: 'Items booked most often: worth buying more' },
     { k: 'unused', ico: '💤', name: 'Not used items', desc: 'Items that did not go to any project' },
-    { k: 'pm', ico: '👤', name: 'Projects created per PM', desc: 'How many projects each PM created' },
+    { k: 'pm', ico: '👤', name: 'Project Manager Record', desc: 'Each project manager and the projects he made' },
     { k: 'value', ico: '💎', name: 'Highest value items', desc: 'The most expensive items in the store' },
     { k: 'damaged', ico: '⚠️', name: 'Damaged & missing items', desc: 'Recorded in return checks: waiting for approval' }
   ];
@@ -245,11 +245,11 @@
     }
     if (R.tab === 'pm') {
       var list = await perPM(), total = list.reduce(function (s, x) { return s + x.list.length; }, 0);
-      R.export = { name: 'Projects created per PM', head: ['Created by', 'Role', 'Projects created', 'Project', 'Client', 'Created on', 'Delivery date'],
+      R.export = { name: 'Project Manager Record', head: ['Project manager', 'Role', 'Projects made', 'Project', 'Client', 'Created on', 'Delivery date'],
         rows: [].concat.apply([], list.map(function (x) { return x.list.map(function (p, i) { var d = p.project_details || {}; return [i ? '' : x.name, i ? '' : x.role, i ? '' : x.list.length, p.project_name || '', p.client_name || '', dt(p.created_at), d.furniture_delivery_date ? fmt(D(d.furniture_delivery_date)) : '']; }); })), photos: null };
-      var html = '<p class="muted" style="margin:0 0 8px"><b>' + num(total) + '</b> projects created in this period. Click a name to see the projects. Cancelled projects are not counted.</p>';
-      if (!list.length) html += '<div class="empty">No projects created in this period.</div>';
-      else html += '<table style="width:100%;min-width:0"><thead><tr><th style="' + THEAD + '">Created by</th><th style="' + THEAD + '">Role</th><th style="' + THEAD + ';text-align:center">Projects created</th><th style="' + THEAD + '"></th></tr></thead><tbody>' +
+      var html = '<p class="muted" style="margin:0 0 8px"><b>' + num(total) + '</b> projects made in this period. Click a project manager to see his projects. Cancelled projects are not counted.</p>';
+      if (!list.length) html += '<div class="empty">No projects made in this period.</div>';
+      else html += '<table style="width:100%;min-width:0"><thead><tr><th style="' + THEAD + '">Project manager</th><th style="' + THEAD + '">Role</th><th style="' + THEAD + ';text-align:center">Projects made</th><th style="' + THEAD + '"></th></tr></thead><tbody>' +
         list.map(function (x) {
           var open = !!R.open[x.id], w = Math.round(100 * x.list.length / list[0].list.length);
           var row = '<tr class="tfr-pm" data-id="' + E(x.id) + '" style="cursor:pointer"><td><b>' + (open ? '▾ ' : '▸ ') + E(x.name) + '</b></td><td>' + E(x.role) + '</td><td style="text-align:center;font-size:16px"><b>' + x.list.length + '</b></td><td style="width:35%">' + '<div style="height:8px;background:#2a3034;border-radius:4px;overflow:hidden"><div style="width:' + w + '%;height:100%;background:#F15A24"></div></div></td></tr>';
@@ -348,7 +348,7 @@
     if (actions && !actions.querySelector('.tfr-dash')) {
       var row = actions.querySelector('.tf-dash-row-reports'); if (!row) { row = document.createElement('div'); row.className = 'tf-dash-row tf-dash-row-reports'; }
       var d = document.createElement('button'); d.type = 'button'; d.className = 'tf-dash-action tfr-dash';
-      d.innerHTML = '<span class="ico">📈</span><b>Reports</b><small>Most used, not used, projects per PM, value, damaged &amp; missing</small>';
+      d.innerHTML = '<span class="ico">📈</span><b>Reports</b><small>Most used, not used, PM record, value, damaged &amp; missing</small>';
       d.onclick = function () { window.tfOpenReports(); }; row.appendChild(d); if (!row.parentNode) actions.appendChild(row);
     }
   }
