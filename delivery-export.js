@@ -109,7 +109,7 @@
       if (!grouped.has(cat)) grouped.set(cat, []);
       grouped.get(cat).push({ line: line, item: item });
     });
-    var groups = Array.from(grouped.entries()).sort(function (a, b) { return a[0].localeCompare(b[0]); });
+    var groups = Array.from(grouped.entries()).sort(function (a, b) { var L = ctx.groupLast || [], ra = L.indexOf(a[0]) + 1, rb = L.indexOf(b[0]) + 1; return ra - rb || a[0].localeCompare(b[0], undefined, { numeric: true }); });
 
     // ---- pictures
     var getPic = ctx.getPicture || browserPicture, pics = new Map(), media = [], anchors = [], rels = [], nextId = 10;
@@ -194,3 +194,12 @@
   };
   if (typeof module !== 'undefined') module.exports = g.tfBuildDeliveryOrder;
 })(typeof window !== 'undefined' ? window : globalThis);
+
+/* Load the extra features: areas, team, last change, reports, finished projects, phone layout */
+(function () {
+  function add() {
+    if (document.getElementById('tf-areas-js') || !document.body) return;
+    [['tf-areas-js', '/project-areas.js?v=20261213'], ['tf-team-js', '/project-team.js?v=20261213'], ['tf-last-js', '/project-last-change.js?v=20261213'], ['tf-reports-js', '/project-reports.js?v=20261213'], ['tf-closeout-js', '/project-closeout.js?v=20261213'], ['tf-mobile-js', '/project-mobile.js?v=20261213']].forEach(function (x) { var s = document.createElement('script'); s.id = x[0]; s.src = x[1]; document.body.appendChild(s); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else setTimeout(add, 0);
+})();
