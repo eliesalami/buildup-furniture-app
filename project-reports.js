@@ -211,7 +211,12 @@
     try {
       var m = (user && user.user_metadata) || {}, name = m.full_name || m.name || m.display_name || (user && user.email) || '';
       await window.tfSaveCloseout(pid, function (c) { c.returns = arr(c.returns).map(function (r) { if (r.fid === fid) { r = Object.assign({}, r); r['approved_' + type] = { at: new Date().toISOString(), by: user && user.id, name: name }; } return r; }); return c; });
-      say('Marked as approved – removed. Remember to change the stock.'); render();
+      render();
+      var row = damaged().find(function (x) { return x.pid === pid && x.fid === fid && x.type === type; });
+      if (window.tfAdjustStock && String(fid).indexOf('x:') !== 0 && row) {
+        say('Approved. Now confirm the stock out for this item.');
+        window.tfAdjustStock(fid, { dir: 'out', qty: row.qty, reason: type === 'missing' ? 'Missing' : 'Damaged', reference: row.project, note: row.note, after: function () { render(); } });
+      } else say('Marked as approved – removed.');
     } catch (e) { btn.disabled = false; btn.textContent = 'Approved – removed'; say('Could not save: ' + (e.message || e)); }
   }
   function aed(n) { return 'AED ' + Number(n || 0).toLocaleString(undefined, { maximumFractionDigits: 0 }); }
@@ -273,7 +278,7 @@
       R.export = { name: 'Damaged and missing items', head: ['Photo', 'Code', 'Item', 'Problem', 'Qty', 'Project', 'Note', 'Recorded by', 'Recorded on', 'Status'], rows: list2.map(function (x) { return ['', x.code, x.name, x.problem, x.qty, x.project, x.note, x.by, dt(x.at), stat(x)]; }), photos: list2.map(function (x) { return x.photo; }) };
       var waiting = all.filter(function (x) { return !x.ap; }).length;
       return { tools: '<span class="muted small">Show</span>' + sel('tfrDmg', [['wait', 'Waiting approval'], ['done', 'Approved – removed'], ['all', 'All']], R.dmg),
-        html: '<p class="muted" style="margin:0 0 8px"><b>' + num(waiting) + '</b> waiting for approval. Download the Excel to send for approval. After approval press <b>Approved – removed</b>: it only marks the line as handled, you change the stock yourself.</p>' +
+        html: '<p class="muted" style="margin:0 0 8px"><b>' + num(waiting) + '</b> waiting for approval. Download the Excel to send for approval. After approval press <b>Approved – removed</b>: the app then opens the stock out for that item so you can confirm it.</p>' +
           table(['Photo', 'Code', 'Item', 'Problem', 'Qty', 'Project', 'Note', 'Recorded', 'Status'], list2.map(function (x) {
             return [thumb(x.photo), '<b>' + E(x.code) + '</b>' + (x.extra ? ' <span class="muted small">General</span>' : ''), E(x.name), '<b style="color:' + (x.type === 'missing' ? '#e5534b' : '#F15A24') + '">' + x.problem + '</b>', num(x.qty), E(x.project), E(x.note), E(x.by) + '<div class="muted small">' + E(dt(x.at)) + '</div>',
               x.ap ? '<span class="small" style="color:#4caf50">✓ Approved – removed</span><div class="muted small">' + E(x.ap.name || '') + ' · ' + E(dt(x.ap.at)) + '</div>' : '<button type="button" class="tfr-approve" data-pid="' + E(x.pid) + '" data-fid="' + E(x.fid) + '" data-type="' + x.type + '">Approved – removed</button>'];
