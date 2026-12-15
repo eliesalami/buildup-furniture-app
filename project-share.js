@@ -70,9 +70,18 @@
     modal('Share item',
       '<div class="tfsh-who"><button type="button" class="tfsh-opt on" data-w="team">👥 Store team<small>Opens the item in the app (login needed)</small></button>' +
       '<button type="button" class="tfsh-opt" data-w="out">🌐 Someone outside<small>Read-only page, no login · photo, code, size, qty · no prices · 30 days</small></button></div>' +
-      '<div class="tfsh-prev"><span class="muted">Preparing picture…</span></div>' +
-      '<div class="tfsh-link muted small"></div>',
-      '<button onclick="moreInfo(\'' + E(id) + '\')">Back</button><button id="tfshSave">⬇ Save image</button><button class="primary" id="tfshGo">📤 Share (WhatsApp…)</button>');
+      '<div class="tfsh-link muted small"></div>' +
+      '<div class="tfsh-h">Share by</div><div class="tfsh-ch">' +
+      (canFiles() ? '<button type="button" class="primary tfsh-wide" data-c="native">📤 Share with picture<small>Choose any app on this device</small></button>' : '') +
+      '<button type="button" data-c="wa"><i style="background:#25D366">✆</i>WhatsApp</button>' +
+      '<button type="button" data-c="tg"><i style="background:#229ED9">➤</i>Telegram</button>' +
+      '<button type="button" data-c="mail"><i style="background:#6b7280">✉</i>Email</button>' +
+      '<button type="button" data-c="sms"><i style="background:#3b82f6">💬</i>SMS</button>' +
+      '<button type="button" data-c="copy"><i style="background:#4b5563">🔗</i>Copy link</button>' +
+      '<button type="button" data-c="text"><i style="background:#4b5563">📋</i>Copy text</button>' +
+      '</div><div class="muted small tfsh-tip">' + (canFiles() ? 'WhatsApp, Telegram, Email and SMS send the text and link; the link shows the photos. To send the picture itself, use “Share with picture” or “Save image”.' : 'These send the text and link (the link shows the photos). The picture is saved too, so you can attach it.') + '</div>' +
+      '<div class="tfsh-h">Picture</div><div class="tfsh-prev"><span class="muted">Preparing picture…</span></div>',
+      '<button onclick="moreInfo(\'' + E(id) + '\')">Back</button><button id="tfshSave">⬇ Save image</button>');
     var box = document.querySelector('#modalRoot .modalbox');
     box.querySelectorAll('.tfsh-opt').forEach(function (b) {
       b.onclick = async function () {
@@ -87,7 +96,7 @@
       };
     });
     box.querySelector('#tfshSave').onclick = function () { save(i); };
-    box.querySelector('#tfshGo').onclick = function () { share(i); };
+    box.querySelectorAll('.tfsh-ch button').forEach(function (bt) { bt.onclick = function () { send(i, bt.dataset.c); }; });
     showLink(box);
     try {
       S.blob = await makeCard(i);
@@ -106,21 +115,31 @@
     if (!S.blob) { toast('The picture is still being prepared.'); return; }
     var a = document.createElement('a'); a.href = S.url; a.download = fname(i); document.body.appendChild(a); a.click(); a.remove();
   }
-  async function share(i) {
+  function canFiles() {
+    try { return !!(navigator.canShare && navigator.canShare({ files: [new File([new Blob(['x'])], 'a.jpg', { type: 'image/jpeg' })] })); } catch (e) { return false; }
+  }
+  function phone() { return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent); }
+  function open_(u) { if (/^(mailto|sms):/.test(u)) location.href = u; else window.open(u, '_blank', 'noopener'); }
+  async function copy(t) { try { await navigator.clipboard.writeText(t); return true; } catch (e) { var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (x) {} a.remove(); return ok; } }
+  async function send(i, c) {
     if (!S.link) { toast('The link is still being made.'); return; }
-    var text = message(i);
-    if (S.blob && navigator.canShare) {
-      var file = new File([S.blob], fname(i), { type: 'image/jpeg' });
-      if (navigator.canShare({ files: [file] })) {
-        try { await navigator.share({ files: [file], text: text, title: 'Buildup furniture' }); return; }
-        catch (e) { if (e && e.name === 'AbortError') return; }
-      }
+    var text = message(i), subj = 'Buildup furniture: ' + (i.item_code ? i.item_code + ' – ' : '') + title(i);
+    if (c === 'native') {
+      if (!S.blob) { toast('The picture is still being prepared.'); return; }
+      try { await navigator.share({ files: [new File([S.blob], fname(i), { type: 'image/jpeg' })], text: text, title: subj }); }
+      catch (e) { if (!e || e.name !== 'AbortError') toast('Could not open sharing: ' + (e && e.message || e)); }
+      return;
     }
-    // Laptop: save the picture, copy the text, open WhatsApp with the text.
-    if (S.blob) save(i);
-    try { await navigator.clipboard.writeText(text); } catch (e) {}
-    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
-    toast(S.blob ? 'Picture saved and text copied. Attach the picture in WhatsApp.' : 'Text copied. WhatsApp is opening.');
+    if (c === 'copy') { toast((await copy(S.link)) ? 'Link copied.' : 'Could not copy. Select the link above and copy it.'); return; }
+    if (c === 'text') { toast((await copy(text)) ? 'Text and link copied.' : 'Could not copy.'); return; }
+    var body = text.replace(/\n?(Open in the app|View): .*$/, '');
+    var u = { wa: 'https://wa.me/?text=' + encodeURIComponent(text),
+      tg: 'https://t.me/share/url?url=' + encodeURIComponent(S.link) + '&text=' + encodeURIComponent(body),
+      mail: 'mailto:?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(text),
+      sms: 'sms:' + (/iPhone|iPad|iPod/i.test(navigator.userAgent) ? '&' : '?') + 'body=' + encodeURIComponent(text) }[c];
+    if (!u) return;
+    if (!canFiles() && S.blob && !phone()) { save(i); toast('Picture saved, so you can attach it.'); }
+    open_(u);
   }
 
   // ---------- Share button in More Info ----------
@@ -166,8 +185,8 @@
     '.tfsh-opt.on{border-color:#FF4900 !important;box-shadow:0 0 0 1px #FF4900 inset;background:rgba(255,73,0,.08) !important}' +
     '.tfsh-prev{display:flex;justify-content:center;align-items:center;min-height:200px;background:rgba(255,255,255,.03);border-radius:10px;padding:10px}' +
     '.tfsh-prev img{max-width:100%;max-height:52vh;border-radius:8px;box-shadow:0 4px 18px rgba(0,0,0,.35)}' +
-    '.tfsh-link{margin-top:10px;word-break:break-all}.tfsh-link a{color:#FF8A5C}' +
-    '@media(max-width:760px){.tfsh-who{grid-template-columns:1fr}}';
+    '.tfsh-link{margin-top:10px;word-break:break-all}.tfsh-h{margin:16px 0 8px;font-weight:600}.tfsh-ch{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.tfsh-ch button{display:flex;align-items:center;gap:8px;padding:10px;font-weight:600;text-align:left}.tfsh-ch i{font-style:normal;width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:14px;flex:none}.tfsh-ch .tfsh-wide{grid-column:1/-1;flex-direction:column;align-items:flex-start;gap:2px}.tfsh-ch .tfsh-wide small{font-weight:400;opacity:.85;font-size:12px}.tfsh-tip{margin-top:8px}.tfsh-link a{color:#FF8A5C}' +
+    '@media(max-width:760px){.tfsh-who{grid-template-columns:1fr}.tfsh-ch{grid-template-columns:1fr 1fr}.tfsh-prev img{max-height:40vh}}';
   document.head.appendChild(css);
 
   var tries = 0, iv = setInterval(function () { wrapInfo(); if ((typeof moreInfo === 'function' && moreInfo.__tfsh) || ++tries > 200) clearInterval(iv); }, 100);
