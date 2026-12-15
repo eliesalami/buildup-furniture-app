@@ -14,8 +14,9 @@
   function today() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
   function dmy(s) { var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(s || '')); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
   function when(s) { var d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ' · ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }); }
-  var IN = ['Purchase', 'Returned from repair', 'Found in stock count', 'Other'];
-  var OUT = ['Damaged', 'Missing', 'Sold', 'Disposed', 'Stock count correction', 'Other'];
+  var CORR = 'Correction (count was wrong)';
+  var IN = ['Purchase', 'Returned from repair', CORR, 'Other'];
+  var OUT = ['Damaged', 'Missing', 'Sold', 'Disposed', CORR, 'Other'];
 
   var css = document.createElement('style');
   css.textContent = '.tfs-dir{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}.tfs-dir button{padding:14px;border-radius:12px;font-size:15px;font-weight:700;border:2px solid #343a3e;background:#15191b;color:#cfd5d8}' +
@@ -55,7 +56,7 @@
       '<div><label>Date</label><input id="tfsDate" type="date" value="' + today() + '"></div>' +
       '<div class="full"><label>Note (optional)</label><input id="tfsNote" value="' + E(preset.note || '') + '" placeholder="e.g. supplier, condition, who approved"></div></div>' +
       '<div class="tfs-sum"><div><small>Now in stock</small><b>' + stock + '</b></div><div><small>Booked in active projects</small><b>' + bk + '</b></div><div><small>New stock</small><b id="tfsNew">' + stock + '</b></div></div>' +
-      '<p class="muted small" id="tfsWarn" style="min-height:18px;margin:6px 0 0"></p>';
+      '<p class="muted small" id="tfsWarn" style="min-height:18px;margin:6px 0 0"></p><p class="muted small" style="margin:4px 0 0">Use <b>Correction (count was wrong)</b> to fix a wrong quantity: it is kept apart from real stock in and out.</p>';
     modal('Adjust stock', body, '<button type="button" onclick="closeModal()">Cancel</button><button type="button" class="primary" id="tfsSave">Save</button>');
     var root = document.getElementById('modalRoot'), q = root.querySelector('#tfsQty'), rs = root.querySelector('#tfsReason'), nw = root.querySelector('#tfsNew'), warn = root.querySelector('#tfsWarn'), save = root.querySelector('#tfsSave');
     function sync() {
@@ -93,7 +94,7 @@
     var r = await sb.from('stock_movements').select('*').eq('furniture_id', id).order('created_at', { ascending: false }).limit(20);
     var rows = (r && r.data) || [];
     host.innerHTML = '<b>Stock history</b>' + (rows.length ? '<div style="overflow:auto;margin-top:6px"><table><thead><tr><th>Date</th><th>Change</th><th>Stock</th><th>Reason</th><th>Reference</th><th>By</th></tr></thead><tbody>' +
-      rows.map(function (m) { return '<tr><td>' + E(dmy(m.moved_on)) + '</td><td class="' + (m.change > 0 ? 'tfs-plus' : 'tfs-minus') + '">' + (m.change > 0 ? '+' : '') + m.change + '</td><td>' + m.qty_before + ' → ' + m.qty_after + '</td><td>' + E(m.reason) + (m.note ? '<div class="muted small">' + E(m.note) + '</div>' : '') + '</td><td>' + E(m.reference || '') + '</td><td>' + E(m.created_by_name || '') + '<div class="muted small">' + E(when(m.created_at)) + '</div></td></tr>'; }).join('') + '</tbody></table></div>'
+      rows.map(function (m) { return '<tr><td>' + E(dmy(m.moved_on)) + '</td><td class="' + cls(m) + '">' + (m.change > 0 ? '+' : '') + m.change + kindTag(m) + '</td><td>' + m.qty_before + ' → ' + m.qty_after + '</td><td>' + E(m.reason) + (m.note ? '<div class="muted small">' + E(m.note) + '</div>' : '') + '</td><td>' + E(m.reference || '') + '</td><td>' + E(m.created_by_name || '') + '<div class="muted small">' + E(when(m.created_at)) + '</div></td></tr>'; }).join('') + '</tbody></table></div>'
       : '<div class="muted small" style="margin-top:6px">No stock changes recorded yet.</div>');
   }
   function wrapInfo() {
@@ -115,6 +116,11 @@
     Object.keys(base).forEach(function (k) { w[k] = base[k]; }); w.__tfs = true; window.moreInfo = w; try { moreInfo = w; } catch (e) {}
   }
 
+  function cls(m) { return m.kind === 'correction' ? 'tfs-corr' : (m.change > 0 ? 'tfs-plus' : 'tfs-minus'); }
+  function kindTag(m) { var t = { correction: 'correction', removed: 'removed', restored: 'restored' }[m.kind]; return t ? '<div class="tfs-tag tfs-tag-' + m.kind + '">' + t + '</div>' : ''; }
+  var css2 = document.createElement('style');
+  css2.textContent = '.tfs-corr{color:#8fb8ff;font-weight:700}.tfs-tag{display:inline-block;font-size:10px;font-weight:600;padding:1px 6px;border-radius:999px;margin-left:4px;vertical-align:middle;text-transform:uppercase;letter-spacing:.03em}.tfs-tag-correction{background:rgba(143,184,255,.15);color:#8fb8ff}.tfs-tag-removed{background:rgba(229,83,75,.15);color:#ff8a83}.tfs-tag-restored{background:rgba(63,166,106,.15);color:#7ad69e}@media(min-width:761px){.modalbox:has(.tfm-tab){width:min(1150px,96vw) !important;max-width:96vw !important}}';
+  document.head.appendChild(css2);
   // ---------- Item Movement: every stock in and out ----------
   var M = { tab: 'all', days: 90, q: '' };
   async function movement() {
@@ -125,19 +131,20 @@
     if (since) qy = qy.gte('created_at', since);
     var r = await qy; if (r.error) { say(r.error.message); return; }
     var all = r.data || [];
-    var rows = all.filter(function (m) { return M.tab === 'all' || (M.tab === 'in' ? m.change > 0 : m.change < 0); }).filter(function (m) {
-      if (!M.q) return true; var it = item(m.furniture_id) || {}; return ((it.item_code || '') + ' ' + (it.description || '') + ' ' + (m.reference || '') + ' ' + m.reason).toLowerCase().indexOf(M.q.toLowerCase()) >= 0;
+    var corr = function (m) { return m.kind === 'correction'; };
+    var rows = all.filter(function (m) { return M.tab === 'all' || (M.tab === 'corr' ? corr(m) : !corr(m) && (M.tab === 'in' ? m.change > 0 : m.change < 0)); }).filter(function (m) {
+      if (!M.q) return true; var it = item(m.furniture_id) || {}; return ((m.item_code || it.item_code || '') + ' ' + (m.item_name || it.description || '') + ' ' + (m.reference || '') + ' ' + m.reason + ' ' + (m.note || '')).toLowerCase().indexOf(M.q.toLowerCase()) >= 0;
     });
-    var pin = all.filter(function (m) { return m.change > 0; }).reduce(function (s, m) { return s + m.change; }, 0), pout = all.filter(function (m) { return m.change < 0; }).reduce(function (s, m) { return s - m.change; }, 0);
+    var pin = all.filter(function (m) { return !corr(m) && m.change > 0; }).reduce(function (s, m) { return s + m.change; }, 0), pout = all.filter(function (m) { return !corr(m) && m.change < 0; }).reduce(function (s, m) { return s - m.change; }, 0), nc = all.filter(corr).length;
     var tab = function (k, t) { return '<button type="button" class="tfm-tab' + (M.tab === k ? ' primary' : '') + '" data-k="' + k + '"' + (M.tab === k ? ' style="background:#F15A24;border-color:#F15A24;color:#fff"' : '') + '>' + t + '</button>'; };
-    var html = '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px">' + tab('all', 'All') + tab('in', '＋ Stock in (' + pin + ' pcs)') + tab('out', '－ Stock out (' + pout + ' pcs)') +
+    var html = '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px">' + tab('all', 'All') + tab('in', '＋ Stock in (' + pin + ' pcs)') + tab('out', '－ Stock out (' + pout + ' pcs)') + tab('corr', '✎ Corrections (' + nc + ')') +
       '<div class="grow"></div><select id="tfmDays"><option value="30"' + (M.days === 30 ? ' selected' : '') + '>Last 30 days</option><option value="90"' + (M.days === 90 ? ' selected' : '') + '>Last 3 months</option><option value="365"' + (M.days === 365 ? ' selected' : '') + '>Last 12 months</option><option value="0"' + (!M.days ? ' selected' : '') + '>All time</option></select>' +
       '<input id="tfmFind" type="search" placeholder="Search item, reference, reason…" value="' + E(M.q) + '" style="min-width:200px;background:#101214;color:#f5f6f6;border:1px solid #343a3e;border-radius:10px;padding:8px 10px"></div>' +
       (rows.length ? '<div style="max-height:62vh;overflow:auto"><table style="width:100%;min-width:0"><thead><tr><th>Photo</th><th>Item</th><th>Change</th><th>Stock</th><th>Reason</th><th>Reference</th><th>Date</th><th>By</th></tr></thead><tbody>' +
         rows.map(function (m) {
-          var it = item(m.furniture_id) || {}, ph = photoOf(m.furniture_id);
-          return '<tr><td>' + (ph ? '<img src="' + E(ph) + '" style="width:48px;height:48px;object-fit:contain;background:#0c0e0f;border-radius:6px">' : '') + '</td><td><b>' + E(it.item_code || '') + '</b><div class="small">' + E(it.description || it.name || '(item no longer in the catalogue)') + '</div></td>' +
-            '<td class="' + (m.change > 0 ? 'tfs-plus' : 'tfs-minus') + '" style="font-size:16px">' + (m.change > 0 ? '+' : '') + m.change + '</td><td>' + m.qty_before + ' → ' + m.qty_after + '</td><td>' + E(m.reason) + (m.note ? '<div class="muted small">' + E(m.note) + '</div>' : '') + '</td><td>' + E(m.reference || '') + '</td><td>' + E(dmy(m.moved_on)) + '</td><td>' + E(m.created_by_name || '') + '<div class="muted small">' + E(when(m.created_at)) + '</div></td></tr>';
+          var it = item(m.furniture_id) || {}, ph = m.furniture_id ? photoOf(m.furniture_id) : '';
+          return '<tr><td>' + (ph ? '<img src="' + E(ph) + '" style="width:48px;height:48px;object-fit:contain;background:#0c0e0f;border-radius:6px">' : '') + '</td><td><b>' + E(m.item_code || it.item_code || '') + '</b><div class="small">' + E(m.item_name || it.description || it.name || '') + (m.furniture_id ? '' : '<div class="muted small">deleted from the catalogue</div>') + '</div></td>' +
+            '<td class="' + cls(m) + '" style="font-size:16px">' + (m.change > 0 ? '+' : '') + m.change + kindTag(m) + '</td><td>' + m.qty_before + ' → ' + m.qty_after + '</td><td>' + E(m.reason) + (m.note ? '<div class="muted small">' + E(m.note) + '</div>' : '') + '</td><td>' + E(m.reference || '') + '</td><td>' + E(dmy(m.moved_on)) + '</td><td>' + E(m.created_by_name || '') + '<div class="muted small">' + E(when(m.created_at)) + '</div></td></tr>';
         }).join('') + '</tbody></table></div>'
         : '<div class="empty">No stock changes in this period. Open an item in the catalogue and press <b>± Adjust stock</b> to add or remove pieces.</div>');
     modal('Item Movement', html, '<button type="button" onclick="closeModal()">Close</button>');
@@ -147,8 +154,14 @@
     var f = root.querySelector('#tfmFind'); if (f) f.onchange = function () { M.q = f.value.trim(); movement(); };
   }
 
+  function wrapRpc() {
+    if (typeof sb === 'undefined' || !sb || typeof sb.rpc !== 'function' || sb.rpc.__tfs) return;
+    var base = sb.rpc.bind(sb), MAP = { set_furniture_item_active: 'set_furniture_item_active_logged', confirm_furniture_deletion_request: 'confirm_furniture_deletion_logged' };
+    var w = function (name) { var args = Array.prototype.slice.call(arguments); if (MAP[name]) args[0] = MAP[name]; return base.apply(null, args); };
+    w.__tfs = true; sb.rpc = w;
+  }
   function wire() {
-    wrapInfo();
+    wrapRpc(); wrapInfo();
     if (window.tfOpenItemMovement !== movement) { window.tfOpenItemMovement = movement; window.tfSetItemMovementTab = function () { movement(); }; }
   }
   wire();
