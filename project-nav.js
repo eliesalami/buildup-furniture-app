@@ -4,6 +4,8 @@
 (function () {
   if (window.__tfNav || !window.history || !history.pushState) return; window.__tfNav = true;
   var restoring = false, depth = 0, cur = { p: 'dashboard' }, deadTop = false;
+  function toTop() { try { window.scrollTo(0, 0); var se = document.scrollingElement; if (se) se.scrollTop = 0; } catch (e) {} }
+  window.tfScrollTop = toTop;
   function same(a, b) { return a && b && a.p === b.p && (a.k || '') === (b.k || ''); }
   function modalOpen() { return !!document.querySelector('#modalRoot .modal'); }
 
@@ -27,7 +29,7 @@
     }[s.p];
     restoring = true;
     try { if (f) f(); } catch (e) { console.warn('Back', e); } finally { restoring = false; }
-    cur = s; window.scrollTo(0, 0);
+    cur = s; toTop();
   }
   function wrapPage(name) {
     var base = window[name]; if (typeof base !== 'function' || base.__tfNav) return;
@@ -38,7 +40,7 @@
         depth--;
         if (depth === 0 && !restoring) {
           var s = PAGES[name].apply(null, arguments);
-          if (!same(s, cur)) { history.pushState({ tf: s }, ''); cur = s; deadTop = false; }
+          if (!same(s, cur)) { history.pushState({ tf: s }, ''); cur = s; deadTop = false; toTop(); }
         }
       }
     };
@@ -88,4 +90,16 @@
   var t = null;
   new MutationObserver(function () { if (t) return; t = setTimeout(function () { t = null; try { wire(); } catch (e) {} }, 300); })
     .observe(document.documentElement, { childList: true, subtree: true });
+  // A new category or a project page always starts at the top of the list.
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'category') requestAnimationFrame(toTop); }, true);
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest && e.target.closest('[data-tf-category]');
+    if (b) setTimeout(toTop, 0);
+  }, true);
+  (function wrapDetails() {
+    if (typeof viewProjectDetails !== 'function') { setTimeout(wrapDetails, 200); return; }
+    if (viewProjectDetails.__tfTop) return;
+    var base = viewProjectDetails, w = function () { var out = base.apply(this, arguments); toTop(); if (out && out.then) out.then(toTop); return out; };
+    Object.keys(base).forEach(function (k) { w[k] = base[k]; }); w.__tfTop = true; window.viewProjectDetails = w; try { viewProjectDetails = w; } catch (e) {}
+  })();
 })();
