@@ -25,27 +25,29 @@
   }
   function bar() {
     var search = document.getElementById('search'); if (!search) return;
-    var el = document.getElementById('tfWhBar');
+    var box = search.closest('.filters'); if (!box) return;
+    var el = document.getElementById('tfWhField');
     if (!el) {
-      el = document.createElement('div'); el.id = 'tfWhBar'; el.className = 'tfw-bar';
-      var anchor = search.closest('.field') || search;
-      anchor.parentNode.insertBefore(el, anchor.nextSibling);
-      el.addEventListener('click', function (e) {
-        var b = e.target.closest('button[data-w]'); if (!b) return;
-        W = b.dataset.w; try { localStorage.setItem('tfWh', W); } catch (x) {}
+      el = document.createElement('div'); el.id = 'tfWhField'; el.className = 'field';
+      el.innerHTML = '<label for="tfWhSel">Warehouse</label><select id="tfWhSel"></select>';
+      el.querySelector('select').addEventListener('change', function () {
+        W = this.value; try { localStorage.setItem('tfWh', W); } catch (x) {}
         refresh(); paint(); try { if (window.tfScrollTop) window.tfScrollTop(); } catch (x) {}
       });
     }
+    var size = document.getElementById('tf-display-size-field');
+    if (size && size.parentNode === box) { if (size.nextSibling !== el) box.insertBefore(el, size.nextSibling); }
+    else if (el.parentNode !== box || box.lastElementChild !== el) box.appendChild(el);
     paint();
   }
   function paint() {
-    var el = document.getElementById('tfWhBar'); if (!el) return;
+    var sel = document.getElementById('tfWhSel'); if (!sel) return;
     var c = counts();
-    var key = W + c.all + '/' + c.dubai + '/' + c.uaq; if (el.dataset.k === key) return; el.dataset.k = key;
-    el.innerHTML = '<span class="tfw-lbl">Warehouse</span>' +
-      [['all', 'All', c.all], ['dubai', 'Dubai', c.dubai], ['uaq', 'Umm Al Quwain', c.uaq]].map(function (o) {
-        return '<button type="button" data-w="' + o[0] + '" class="' + (W === o[0] ? 'on' : '') + '">' + o[1] + ' <small>' + o[2] + '</small></button>';
-      }).join('');
+    var key = W + c.all + '/' + c.dubai + '/' + c.uaq; if (sel.dataset.k === key) return; sel.dataset.k = key;
+    sel.innerHTML = [['all', 'All warehouses', c.all], ['dubai', 'Dubai', c.dubai], ['uaq', 'Umm Al Quwain', c.uaq]].map(function (o) {
+      return '<option value="' + o[0] + '"' + (W === o[0] ? ' selected' : '') + '>' + o[1] + ' (' + o[2] + ')</option>';
+    }).join('');
+    sel.classList.toggle('tfw-active', W !== 'all');
   }
 
   // ---------- location on each card ----------
@@ -128,9 +130,9 @@
 
   var css = document.createElement('style');
   css.textContent =
-    '.tfw-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0}.tfw-lbl{font-size:12px;opacity:.7;margin-right:2px}' +
-    '.tfw-bar button{padding:6px 12px;border-radius:999px;font-size:13px}.tfw-bar button small{opacity:.7;margin-left:4px}' +
-    '.tfw-bar button.on{background:#FF4900 !important;border-color:#FF4900 !important;color:#fff !important}' +
+    '@media(min-width:821px){#tf-catalog-sticky-filters .filters{grid-template-columns:minmax(170px,1.5fr) minmax(130px,1fr) minmax(140px,1fr) minmax(170px,1fr)!important}' +
+    '#tf-catalog-sticky-filters .filters>#tfWhField{grid-column:4!important;grid-row:1!important}}' +
+    '#tfWhSel.tfw-active{border-color:#FF4900 !important;box-shadow:0 0 0 1px #FF4900 inset}' +
     '.tfw-loc{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:12px;opacity:.85}.tfw-loc.uaq{color:#e7c35a;opacity:1;font-weight:600}' +
     '.tfw-box{margin:14px 0 4px;padding:12px;border:1px solid rgba(255,255,255,.1);border-radius:12px}.tfw-title{font-weight:700;margin-bottom:8px}' +
     '.tfw-now{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}.tfw-now>div{background:rgba(255,255,255,.04);border-radius:10px;padding:10px 12px}' +
