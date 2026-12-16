@@ -29,9 +29,10 @@
     var el = document.getElementById('tfWhField');
     if (!el) {
       el = document.createElement('div'); el.id = 'tfWhField'; el.className = 'field';
-      el.innerHTML = '<label for="tfWhSel">Warehouse</label><select id="tfWhSel"></select>';
-      el.querySelector('select').addEventListener('change', function () {
-        W = this.value; try { localStorage.setItem('tfWh', W); } catch (x) {}
+      el.innerHTML = '<label>Warehouse</label><div class="tfw-btns" id="tfWhBtns" role="group" aria-label="Warehouse"></div>';
+      el.addEventListener('click', function (e) {
+        var bt = e.target.closest('button[data-w]'); if (!bt) return;
+        W = bt.dataset.w; try { localStorage.setItem('tfWh', W); } catch (x) {}
         refresh(); paint(); try { if (window.tfScrollTop) window.tfScrollTop(); } catch (x) {}
       });
     }
@@ -41,13 +42,12 @@
     paint();
   }
   function paint() {
-    var sel = document.getElementById('tfWhSel'); if (!sel) return;
+    var el = document.getElementById('tfWhBtns'); if (!el) return;
     var c = counts();
-    var key = W + c.all + '/' + c.dubai + '/' + c.uaq; if (sel.dataset.k === key) return; sel.dataset.k = key;
-    sel.innerHTML = [['all', 'All warehouses', c.all], ['dubai', 'Dubai', c.dubai], ['uaq', 'Umm Al Quwain', c.uaq]].map(function (o) {
-      return '<option value="' + o[0] + '"' + (W === o[0] ? ' selected' : '') + '>' + o[1] + ' (' + o[2] + ')</option>';
+    var key = W + c.all + '/' + c.dubai + '/' + c.uaq; if (el.dataset.k === key) return; el.dataset.k = key;
+    el.innerHTML = [['all', 'All', c.all], ['dubai', 'Dubai', c.dubai], ['uaq', 'Umm Al Quwain', c.uaq]].map(function (o) {
+      return '<button type="button" data-w="' + o[0] + '" class="' + (W === o[0] ? 'on' : '') + '" aria-pressed="' + (W === o[0]) + '">' + o[1] + ' <small>' + o[2] + '</small></button>';
     }).join('');
-    sel.classList.toggle('tfw-active', W !== 'all');
   }
 
   // ---------- location on each card ----------
@@ -130,9 +130,13 @@
 
   var css = document.createElement('style');
   css.textContent =
-    '@media(min-width:821px){#tf-catalog-sticky-filters .filters{grid-template-columns:minmax(170px,1.5fr) minmax(130px,1fr) minmax(140px,1fr) minmax(170px,1fr)!important}' +
+    '@media(min-width:821px){#tf-catalog-sticky-filters .filters{grid-template-columns:minmax(170px,1.5fr) minmax(130px,1fr) minmax(110px,150px) auto!important}' +
     '#tf-catalog-sticky-filters .filters>#tfWhField{grid-column:4!important;grid-row:1!important}}' +
-    '#tfWhSel.tfw-active{border-color:#FF4900 !important;box-shadow:0 0 0 1px #FF4900 inset}' +
+    '#tfWhField{min-width:0}.tfw-btns{display:flex;gap:6px;flex-wrap:nowrap}' +
+    '.tfw-btns button{height:34px;padding:0 12px !important;border-radius:999px !important;font-size:12px !important;white-space:nowrap;display:inline-flex;align-items:center;gap:5px}' +
+    '.tfw-btns button small{opacity:.7;font-size:11px}' +
+    '.tfw-btns button.on{background:#FF4900 !important;border-color:#FF4900 !important;color:#fff !important}.tfw-btns button.on small{opacity:.9}' +
+    '@media(max-width:820px){#tf-catalog-sticky-filters .filters>#tfWhField{grid-column:1/-1 !important}.tfw-btns button{flex:1;justify-content:center;padding:0 8px !important}}' +
     '.tfw-loc{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-size:12px;opacity:.85}.tfw-loc.uaq{color:#e7c35a;opacity:1;font-weight:600}' +
     '.tfw-box{margin:14px 0 4px;padding:12px;border:1px solid rgba(255,255,255,.1);border-radius:12px}.tfw-title{font-weight:700;margin-bottom:8px}' +
     '.tfw-now{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}.tfw-now>div{background:rgba(255,255,255,.04);border-radius:10px;padding:10px 12px}' +
