@@ -199,7 +199,7 @@
 (function () {
   function add() {
     if (document.getElementById('tf-areas-js') || !document.body) return;
-    [['tf-areas-js', '/project-areas.js?v=20261214d'], ['tf-team-js', '/project-team.js?v=20261213'], ['tf-last-js', '/project-last-change.js?v=20261213'], ['tf-reports-js', '/project-reports.js?v=20261215'], ['tf-closeout-js', '/project-closeout.js?v=20261214'], ['tf-mobile-js', '/project-mobile.js?v=20261213'], ['tf-nav-js', '/project-nav.js?v=2'], ['tf-stock-js', '/project-stock.js?v=3'], ['tf-share-js', '/project-share.js?v=3'], ['tf-search-js', '/project-search.js?v=1'], ['tf-warehouse-js', '/project-warehouse.js?v=3'], ['tf-details-js', '/project-details.js?v=1'], ['tf-card-js', '/project-card.js?v=1']].forEach(function (x) { var s = document.createElement('script'); s.id = x[0]; s.src = x[1]; document.body.appendChild(s); });
+    [['tf-areas-js', '/project-areas.js?v=20261214d'], ['tf-team-js', '/project-team.js?v=20261213'], ['tf-last-js', '/project-last-change.js?v=20261213'], ['tf-reports-js', '/project-reports.js?v=20261215'], ['tf-closeout-js', '/project-closeout.js?v=20261214'], ['tf-mobile-js', '/project-mobile.js?v=20261213'], ['tf-nav-js', '/project-nav.js?v=2'], ['tf-stock-js', '/project-stock.js?v=3'], ['tf-share-js', '/project-share.js?v=3'], ['tf-search-js', '/project-search.js?v=1'], ['tf-warehouse-js', '/project-warehouse.js?v=3'], ['tf-details-js', '/project-details.js?v=1'], ['tf-card-js', '/project-card.js?v=2']].forEach(function (x) { var s = document.createElement('script'); s.id = x[0]; s.src = x[1]; document.body.appendChild(s); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add); else setTimeout(add, 0);
 })();

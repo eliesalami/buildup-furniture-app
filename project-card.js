@@ -67,12 +67,38 @@
       row.title = datesSet() ? 'Free for the selected project dates' : 'Free = not booked for a current or upcoming project';
     }
   }
+  // Step 2: buttons. Archive stays in More Info only; small - qty + box next to Add to Selection.
+  function buttons(card) {
+    var arch = card.querySelector('button[onclick^="deleteFurnitureItem("]');
+    if (arch) arch.classList.add('tfc-hide');
+    var input = card.querySelector('input[id^="qty-"]'); if (!input) return;
+    var field = input.closest('.field');
+    var pickBtn = card.querySelector('button[onclick^="pick("]');
+    if (!field || !pickBtn || card.querySelector('.tfc-add')) return;
+    var bar = document.createElement('div'); bar.className = 'tfc-add';
+    var step = document.createElement('div'); step.className = 'tfc-step';
+    var minus = document.createElement('button'); minus.type = 'button'; minus.textContent = '−'; minus.setAttribute('aria-label', 'Less');
+    var plus = document.createElement('button'); plus.type = 'button'; plus.textContent = '+'; plus.setAttribute('aria-label', 'More');
+    function clamp(v) { var mx = num(input.max) || 1; v = Math.round(num(v)); return Math.min(mx, Math.max(1, v || 1)); }
+    minus.onclick = function () { input.value = clamp(num(input.value) - 1); };
+    plus.onclick = function () { input.value = clamp(num(input.value) + 1); };
+    input.addEventListener('change', function () { input.value = clamp(input.value); });
+    input.setAttribute('inputmode', 'numeric');
+    input.setAttribute('aria-label', 'Quantity');
+    var on = pickBtn.disabled || /Remove/.test(pickBtn.textContent);
+    minus.disabled = plus.disabled = input.disabled = pickBtn.disabled;
+    step.appendChild(minus); step.appendChild(input); step.appendChild(plus);
+    bar.appendChild(step); bar.appendChild(pickBtn);
+    field.remove();
+    var body = card.querySelector('.body') || card; body.appendChild(bar);
+    if (on && /Remove/.test(pickBtn.textContent)) step.classList.add('tfc-sel');
+  }
   function run() {
     var host = document.getElementById('items'); if (!host) return;
     host.querySelectorAll('article.item button[onclick^="moreInfo("]').forEach(function (more) {
       var card = more.closest('article.item'); if (!card) return;
       var m = more.getAttribute('onclick').match(/moreInfo\('([^']+)'\)/); if (!m) return;
-      var i = item(m[1]); if (i) paintCard(card, i);
+      var i = item(m[1]); if (i) { paintCard(card, i); buttons(card); }
     });
   }
   var css = document.createElement('style');
@@ -87,7 +113,15 @@
     '#items .tfc .tfc-site{background:rgba(120,150,230,.18);color:#9db4f0}' +
     '#items .tfc .tfc-out{background:rgba(220,70,70,.18);color:#f08a8a;font-weight:600}' +
     '#items .tfc .tfc-tot{font-size:12px;opacity:.7;white-space:nowrap}' +
-    '#items.size-small .tfc .tfc-dim,#items.size-small .tfc .tfc-tot{display:none}';
+    '#items.size-small .tfc .tfc-dim,#items.size-small .tfc .tfc-tot{display:none}' +
+    '#items .tfc-add{display:flex;align-items:center;gap:8px;margin-top:8px}' +
+    '#items .tfc-add>button{flex:1;min-width:0;white-space:nowrap}' +
+    '#items .tfc-step{display:flex;align-items:center;border:1px solid rgba(255,255,255,.18);border-radius:10px;overflow:hidden;flex:0 0 auto}' +
+    '#items .tfc-step button{min-width:32px;padding:6px 0 !important;border:0 !important;border-radius:0 !important;background:transparent !important;font-size:16px;line-height:1;box-shadow:none !important}' +
+    '#items .tfc-step input{width:44px !important;min-width:0 !important;text-align:center;border:0 !important;border-left:1px solid rgba(255,255,255,.12) !important;border-right:1px solid rgba(255,255,255,.12) !important;border-radius:0 !important;padding:6px 2px !important;background:transparent !important;-moz-appearance:textfield}' +
+    '#items .tfc-step input::-webkit-outer-spin-button,#items .tfc-step input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}' +
+    '#items .tfc-step.tfc-sel{opacity:.6}' +
+    '#items.size-small .tfc-add{flex-wrap:wrap;gap:4px}#items.size-small .tfc-step button{min-width:24px}#items.size-small .tfc-step input{width:32px !important}';
   document.head.appendChild(css);
   var t = null;
   function soon() { if (t) return; t = setTimeout(function () { t = null; run(); }, 60); }
