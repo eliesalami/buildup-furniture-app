@@ -49,7 +49,7 @@
   function info(i) {
     var extra = '';
     if (i.custom_fields && typeof i.custom_fields === 'object') {
-      extra = Object.keys(i.custom_fields).map(function (k) { var v = i.custom_fields[k]; return v == null ? '' : k + ' ' + (typeof v === 'object' ? JSON.stringify(v) : v); }).join(' ');
+      extra = Object.keys(i.custom_fields).filter(function (k) { return !(window.tfHiddenField && window.tfHiddenField(k)); }).map(function (k) { var v = i.custom_fields[k]; return v == null ? '' : k + ' ' + (typeof v === 'object' ? JSON.stringify(v) : v); }).join(' ');
     }
     return [i.notes, i.purchase_project, i.purchase_detail, i.dimension, extra].filter(Boolean).join(' ');
   }
