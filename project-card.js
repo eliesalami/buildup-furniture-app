@@ -103,7 +103,22 @@
       var m = more.getAttribute('onclick').match(/moreInfo\('([^']+)'\)/); if (!m) return;
       var i = item(m[1]); if (i) { paintCard(card, i); buttons(card); }
     });
+    requestAnimationFrame(fit);
   }
+  // If 'Add to Selection' does not fit (very narrow cards), show 'Add' / 'Remove' instead.
+  function fit() {
+    document.querySelectorAll('#items .tfc-add>button').forEach(function (b) {
+      var cur = b.textContent;
+      var full = (cur === 'Add' || cur === 'Remove') && b.dataset.full ? b.dataset.full : cur;
+      if (cur === 'Remove' && !/Remove/.test(full)) full = cur;
+      if (cur === 'Add' && /Remove/.test(full)) full = cur;
+      b.dataset.full = full;
+      var want = b.clientWidth && b.clientWidth < 130 ? (/Remove/.test(full) ? 'Remove' : 'Add') : full;
+      if (want !== full && b.title !== full) b.title = full;
+      if (cur !== want) b.textContent = want;
+    });
+  }
+  window.addEventListener('resize', function () { requestAnimationFrame(fit); });
   var css = document.createElement('style');
   css.textContent =
     '#items .tfc .tfc-hide{display:none}' +
@@ -135,7 +150,11 @@
     '#items article.item.tfc .tfc-stock{margin-top:5px !important}' +
     '#items article.item.tfc .tfc-btns{margin-top:auto !important;padding-top:8px}' +
     '#items article.item.tfc .tfc-add{margin-top:6px}' +
-    '#items.size-small article.item.tfc .body{padding:6px 7px !important}';
+    '#items.size-small article.item.tfc .body{padding:6px 7px !important}' +
+    '#items article.item.tfc .photo{width:100%;overflow:hidden !important;min-height:0 !important;contain:size;position:relative}' +
+    '#items article.item.tfc .photo img{max-height:100%}' +
+    '#items .tfc-add{gap:6px}#items .tfc-add>button{font-size:13px !important;padding:8px 8px !important;letter-spacing:0;overflow:hidden;text-overflow:ellipsis}' +
+    '#items .tfc-step button{min-width:26px}#items .tfc-step input{width:34px !important}';
   document.head.appendChild(css);
   var t = null;
   function soon() { if (t) return; t = setTimeout(function () { t = null; run(); }, 60); }
