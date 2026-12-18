@@ -86,6 +86,8 @@
     function sync() {
       root.querySelectorAll('.tfw-dir button').forEach(function (b) { b.classList.toggle('on', b.dataset.to === to); });
       var n = Math.floor(Number(q.value) || 0), has = to === 'uaq' ? s.dxb : s.uaq, from = to === 'uaq' ? 'Dubai' : 'Umm Al Quwain';
+      q.max = String(has);
+      if (n > has) { n = has; q.value = has ? String(has) : ''; if (window.tfLimitToast) window.tfLimitToast(has); }
       var bad = n > has;
       root.querySelector('#tfwD').textContent = to === 'uaq' ? s.dxb - Math.min(n, has) : s.dxb + Math.min(n, has);
       root.querySelector('#tfwU').textContent = to === 'uaq' ? s.uaq + Math.min(n, has) : s.uaq - Math.min(n, has);

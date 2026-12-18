@@ -66,7 +66,13 @@
       root.querySelectorAll('.tfs-wh button').forEach(function (b) { b.classList.toggle('on', b.dataset.w === S.wh); });
       var cur = rs.value; rs.innerHTML = reasons(); if ((S.dir === 'in' ? IN : OUT).indexOf(cur) >= 0) rs.value = cur;
       root.querySelector('#tfsRefLabel').textContent = S.dir === 'in' ? 'Reference (GRR no., PO or invoice)' : 'Reference (approval, project or report)';
-      var n = Math.floor(Number(q.value) || 0), after = stock + (S.dir === 'in' ? n : -n);
+      var n = Math.floor(Number(q.value) || 0);
+      if (S.dir === 'out') {
+        var mxOut = Math.max(0, Math.min(S.wh === 'uaq' ? uaq : dxb, stock - bk));
+        q.max = String(mxOut);
+        if (n > mxOut) { n = mxOut; q.value = mxOut ? String(mxOut) : ''; if (window.tfLimitToast) window.tfLimitToast(mxOut); }
+      } else q.removeAttribute('max');
+      var after = stock + (S.dir === 'in' ? n : -n);
       nw.textContent = after; nw.style.color = n ? (S.dir === 'in' ? '#7ad69e' : '#ff8a83') : '';
       var whHas = S.wh === 'uaq' ? uaq : dxb, whName = S.wh === 'uaq' ? 'Umm Al Quwain' : 'Dubai';
       var badWh = S.dir === 'out' && n > whHas;
