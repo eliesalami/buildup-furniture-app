@@ -71,6 +71,9 @@
   function buttons(card) {
     var arch = card.querySelector('button[onclick^="deleteFurnitureItem("]');
     if (arch) arch.classList.add('tfc-hide');
+    var moreBtn = card.querySelector('button[onclick^="moreInfo("]');
+    if (moreBtn && moreBtn.parentElement) moreBtn.parentElement.classList.add('tfc-btns');
+    var d = card.querySelector('.desc'); if (d && !d.title) d.title = d.textContent.trim();
     var input = card.querySelector('input[id^="qty-"]'); if (!input) return;
     var field = input.closest('.field');
     var pickBtn = card.querySelector('button[onclick^="pick("]');
@@ -121,7 +124,18 @@
     '#items .tfc-step input{width:44px !important;min-width:0 !important;text-align:center;border:0 !important;border-left:1px solid rgba(255,255,255,.12) !important;border-right:1px solid rgba(255,255,255,.12) !important;border-radius:0 !important;padding:6px 2px !important;background:transparent !important;color:#f4f4f4 !important;-webkit-text-fill-color:#f4f4f4;font-size:14px;font-weight:600;-moz-appearance:textfield}' +
     '#items .tfc-step input::-webkit-outer-spin-button,#items .tfc-step input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}' +
     '#items .tfc-step.tfc-sel{opacity:.6}' +
-    '#items.size-small .tfc-add{flex-wrap:wrap;gap:4px}#items.size-small .tfc-step button{min-width:24px}#items.size-small .tfc-step input{width:32px !important}';
+    '#items.size-small .tfc-add{flex-wrap:wrap;gap:4px}#items.size-small .tfc-step button{min-width:24px}#items.size-small .tfc-step input{width:32px !important}' +
+    /* Step 3: layout */
+    '#items article.item.tfc{display:flex !important;flex-direction:column}' +
+    '#items article.item.tfc .photo{height:auto !important;aspect-ratio:4/3 !important;background:#fff !important;flex:0 0 auto}' +
+    '#items article.item.tfc .photo img{object-fit:contain !important;width:100%;height:100%}' +
+    '#items article.item.tfc .body{flex:1 1 auto;display:flex;flex-direction:column;padding:10px 12px !important}' +
+    '#items article.item.tfc .desc{min-height:0 !important;margin:3px 0 0 !important;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}' +
+    '#items article.item.tfc .tfw-loc{margin-top:3px !important}' +
+    '#items article.item.tfc .tfc-stock{margin-top:5px !important}' +
+    '#items article.item.tfc .tfc-btns{margin-top:auto !important;padding-top:8px}' +
+    '#items article.item.tfc .tfc-add{margin-top:6px}' +
+    '#items.size-small article.item.tfc .body{padding:6px 7px !important}';
   document.head.appendChild(css);
   var t = null;
   function soon() { if (t) return; t = setTimeout(function () { t = null; run(); }, 60); }
