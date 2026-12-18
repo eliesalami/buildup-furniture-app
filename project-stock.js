@@ -152,7 +152,7 @@
     if (since) tq = tq.gte('created_at', since);
     var res = await Promise.all([qy, tq]), r = res[0]; if (r.error) { say(r.error.message); return; }
     var trs = ((res[1] && !res[1].error && res[1].data) || []).map(function (x) {
-      return { kind: 'transfer', furniture_id: x.furniture_id, item_code: x.item_code, item_name: x.item_name, change: x.qty, qty_before: null, qty_after: null,
+      return { id: 'wt:' + x.id, from_wh: x.from_wh, to_wh: x.to_wh, kind: 'transfer', furniture_id: x.furniture_id, item_code: x.item_code, item_name: x.item_name, change: x.qty, qty_before: null, qty_after: null,
         reason: (WHN[x.from_wh] || x.from_wh) + ' → ' + (WHN[x.to_wh] || x.to_wh), reference: '', moved_on: x.moved_on, note: x.note, created_by_name: x.created_by_name, created_at: x.created_at };
     });
     var all = (r.data || []).concat(trs).sort(function (a, b) { return String(b.created_at).localeCompare(String(a.created_at)); });
@@ -166,15 +166,18 @@
     var html = '<div class="row" style="gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px">' + tab('all', 'All') + tab('in', '＋ Stock in (' + pin + ' pcs)') + tab('out', '－ Stock out (' + pout + ' pcs)') + tab('corr', '✎ Corrections (' + nc + ')') + tab('tr', '⇄ Transfers (' + nt + ')') +
       '<div class="grow"></div><select id="tfmDays"><option value="30"' + (M.days === 30 ? ' selected' : '') + '>Last 30 days</option><option value="90"' + (M.days === 90 ? ' selected' : '') + '>Last 3 months</option><option value="365"' + (M.days === 365 ? ' selected' : '') + '>Last 12 months</option><option value="0"' + (!M.days ? ' selected' : '') + '>All time</option></select>' +
       '<input id="tfmFind" type="search" placeholder="Search item, reference, reason…" value="' + E(M.q) + '" style="min-width:200px;background:#101214;color:#f5f6f6;border:1px solid #343a3e;border-radius:10px;padding:8px 10px"></div>' +
-      (rows.length ? '<div style="max-height:62vh;overflow:auto"><table style="width:100%;min-width:0"><thead><tr><th>Photo</th><th>Item</th><th>Change</th><th>Stock</th><th>Reason</th><th>Reference</th><th>Date</th><th>By</th></tr></thead><tbody>' +
+      (rows.length ? '<div style="max-height:62vh;overflow:auto"><table style="width:100%;min-width:0"><thead><tr><th title="Tick to add to a Material Transfer Note">Note</th><th>Photo</th><th>Item</th><th>Change</th><th>Stock</th><th>Reason</th><th>Reference</th><th>Date</th><th>By</th></tr></thead><tbody>' +
         rows.map(function (m) {
           var it = item(m.furniture_id) || {}, ph = m.furniture_id ? photoOf(m.furniture_id) : '';
-          return '<tr><td>' + (ph ? '<img src="' + E(ph) + '" style="width:48px;height:48px;object-fit:contain;background:#0c0e0f;border-radius:6px">' : '') + '</td><td><b>' + E(m.item_code || it.item_code || '') + '</b><div class="small">' + E(m.item_name || it.description || it.name || '') + (m.furniture_id ? '' : '<div class="muted small">deleted from the catalogue</div>') + '</div></td>' +
+          var uid = m.kind === 'transfer' ? m.id : 'sm:' + m.id; M.byUid = M.byUid || {}; M.byUid[uid] = m;
+          var okNote = m.kind === 'transfer' || m.kind === 'removed' || (m.kind !== 'correction' && m.kind !== 'restored' && m.change < 0);
+          return '<tr data-uid="' + E(uid) + '"><td>' + (okNote ? '<input type="checkbox" class="tfm-pick" data-uid="' + E(uid) + '" style="width:18px;height:18px"><div class="tfm-mtn" data-uid="' + E(uid) + '"></div>' : '') + '</td><td>' + (ph ? '<img src="' + E(ph) + '" style="width:48px;height:48px;object-fit:contain;background:#0c0e0f;border-radius:6px">' : '') + '</td><td><b>' + E(m.item_code || it.item_code || '') + '</b><div class="small">' + E(m.item_name || it.description || it.name || '') + (m.furniture_id ? '' : '<div class="muted small">deleted from the catalogue</div>') + '</div></td>' +
             '<td class="' + cls(m) + '" style="font-size:16px">' + chg(m) + kindTag(m) + '</td><td>' + (tr(m) ? '—' : m.qty_before + ' → ' + m.qty_after) + '</td><td>' + E(m.reason) + whTag(m) + (m.note ? '<div class="muted small">' + E(m.note) + '</div>' : '') + '</td><td>' + E(m.reference || '') + '</td><td>' + E(dmy(m.moved_on)) + '</td><td>' + E(m.created_by_name || '') + '<div class="muted small">' + E(when(m.created_at)) + '</div></td></tr>';
         }).join('') + '</tbody></table></div>'
         : '<div class="empty">No stock changes in this period. Open an item in the catalogue and press <b>± Adjust stock</b> to add or remove pieces.</div>');
-    modal('Item Movement', html, '<button type="button" onclick="closeModal()">Close</button>');
+    modal('Item Movement', html, '<button type="button" onclick="closeModal()">Close</button><button type="button" class="primary" id="tfmNote" disabled>Transfer Note</button>');
     var root = document.getElementById('modalRoot');
+    try { if (window.tfMtnWire) window.tfMtnWire(root, M.byUid || {}); } catch (e) {}
     root.querySelectorAll('.tfm-tab').forEach(function (b) { b.onclick = function () { M.tab = b.dataset.k; movement(); }; });
     var d = root.querySelector('#tfmDays'); if (d) d.onchange = function () { M.days = +d.value; movement(); };
     var f = root.querySelector('#tfmFind'); if (f) f.onchange = function () { M.q = f.value.trim(); movement(); };
