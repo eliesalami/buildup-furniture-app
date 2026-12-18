@@ -125,7 +125,7 @@
       '.logo{text-align:center;margin-bottom:10px}.logo img{height:46px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #222;padding:6px 7px;font-size:12px;vertical-align:middle}' +
       '.title{text-align:center;font-weight:700;font-size:16px;letter-spacing:.5px}.hd th{width:16%;font-size:11px;text-align:center}.red{color:#c00;font-weight:700;font-size:13px}.right{text-align:center;width:22%}' +
       '.items{margin-top:8px}.items th{background:#fafafa;font-size:11px}.c{text-align:center}.pic{width:28%;text-align:center}.pic img{max-width:100%;max-height:120px;object-fit:contain}' +
-      '.reason{color:#c00;font-weight:600;padding:8px 7px}.sig{display:flex;justify-content:space-between;margin-top:26px;font-size:12px}.sig div{width:45%}.sig .r{text-align:right}.sig b{text-decoration:underline}.line{border-top:1px solid #111;margin-top:34px;padding-top:4px;font-size:11px;color:#444;width:70%}.sig .r .line{margin-left:auto}' +
+      '.reason{color:#c00;font-weight:600;padding:8px 7px}.sig{display:flex;justify-content:space-between;margin-top:26px;font-size:12px}.sig>div{width:45%}.sig .r{text-align:right}.sig b{text-decoration:underline}.line{border-top:1px solid #111;margin-top:34px;padding-top:4px;font-size:11px;color:#444;width:70%}.sig .r .line{margin-left:auto}' +
       '.bar{max-width:190mm;margin:10px auto;display:flex;gap:8px;justify-content:flex-end}.bar button{font-size:14px;padding:9px 14px;border-radius:8px;border:0;background:#F15A24;color:#fff;cursor:pointer}' +
       '@media print{body{background:#fff}.sheet{margin:0;padding:0;max-width:none}.bar{display:none}}</style></head><body>' +
       '<div class="bar"><button onclick="window.print()">Print / Save as PDF</button></div><div class="sheet">' +
