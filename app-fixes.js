@@ -1956,9 +1956,9 @@ renderProjects = function () {
     if(!f||document.getElementById('tfImportModeBox'))return;
     const box=document.createElement('div');box.id='tfImportModeBox';
     box.style.cssText='margin:12px 0;padding:10px 12px;border:1px solid #3a4146;border-radius:8px;background:#15191b;font-size:13px;line-height:1.6';
-    box.innerHTML='<div style="font-weight:700;margin-bottom:4px">Import mode</div>'+
-      '<label style="display:block;cursor:pointer"><input type="radio" name="tfImportMode" value="replace" checked> <b>Replace catalogue</b> &ndash; imports every workbook row as a new item and archives the old ones.</label>'+
-      '<label style="display:block;cursor:pointer;margin-top:4px"><input type="radio" name="tfImportMode" value="update"> <b>Update existing and add new</b> &ndash; matches by item code and sheet. <span style="color:#f1a36f">Preview only for now: nothing is written until item codes are cleaned.</span></label>';
+    box.innerHTML='<div style="font-weight:700;margin-bottom:4px">How the import works</div>'+
+      '<input type="radio" name="tfImportMode" value="replace" checked hidden>'+
+      '<div>Items are matched by <b>BU code</b>: existing items are <b>updated</b> (their photos are kept), new codes are <b>added</b>, and items missing from the file are <b>archived</b>. Items in active bookings are always kept.</div>';
     (f.closest('.field')||f.parentElement).insertAdjacentElement('afterend',box);
     box.addEventListener('change',function(){const o=document.getElementById('tfUpdatePreview');if(o)o.remove();renderPreview();});
   }
