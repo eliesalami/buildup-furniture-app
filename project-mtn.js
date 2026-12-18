@@ -114,6 +114,75 @@
   window.tfMtnOpen = openNote;
   window.tfMtnForm = form;
 
+
+  // ---------- Excel soft copy (same layout as the paper form) ----------
+  function svgPng(url, h) {
+    return new Promise(function (res) {
+      var im = new Image(); im.crossOrigin = 'anonymous';
+      im.onload = function () { try { var r = (im.naturalWidth || 300) / (im.naturalHeight || 80), c = document.createElement('canvas'); c.height = h * 2; c.width = Math.round(h * 2 * r); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); res({ b64: c.toDataURL('image/png'), w: Math.round(h * r), h: h }); } catch (e) { res(null); } };
+      im.onerror = function () { res(null); }; im.src = url;
+    });
+  }
+  function photoB64(url) {
+    return new Promise(function (res) {
+      var im = new Image(); im.crossOrigin = 'anonymous';
+      im.onload = function () { try { var m = 360, k = Math.min(1, m / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); res({ b64: c.toDataURL('image/jpeg', 0.85), w: c.width, h: c.height }); } catch (e) { res(null); } };
+      im.onerror = function () { res(null); }; im.src = url;
+    });
+  }
+  var PX = [61, 96, 187, 61, 271, 173];
+  function atX(x) { for (var c = 0; c < PX.length; c++) { if (x < PX[c]) return c + x / PX[c]; x -= PX[c]; } return PX.length - 0.01; }
+  async function xlsx(n, doc) {
+    doc = doc || document;
+    if (!window.ExcelJS) { say('Excel library did not load. Refresh and try again.'); return; }
+    say('Preparing Excel file…');
+    var wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('MTN E-' + n.note_no, { pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } } });
+    ws.columns = [{ width: 8 }, { width: 13 }, { width: 26 }, { width: 8 }, { width: 38 }, { width: 24 }];
+    var thin = { style: 'thin', color: { argb: 'FF222222' } }, box = { top: thin, left: thin, bottom: thin, right: thin };
+    var F = { name: 'Arial', size: 10 }, red = { name: 'Arial', size: 11, bold: true, color: { argb: 'FFCC0000' } };
+    function cell(ref, v, o) { var c = ws.getCell(ref); c.value = v; c.font = (o && o.font) || F; c.alignment = Object.assign({ vertical: 'middle', wrapText: true }, (o && o.al) || {}); if (!o || o.border !== false) c.border = box; return c; }
+    function merge(r, v, o) { ws.mergeCells(r); var a = r.split(':'); cell(a[0], v, o); var rng = ws.getCell(a[0]); ws.getCell(a[1]); if (!o || o.border !== false) { var m = /([A-Z])(\d+):([A-Z])(\d+)/.exec(r); for (var col = m[1].charCodeAt(0); col <= m[3].charCodeAt(0); col++) for (var row = +m[2]; row <= +m[4]; row++) ws.getCell(String.fromCharCode(col) + row).border = box; } return rng; }
+    ws.mergeCells('A1:F1'); ws.getRow(1).height = 48;
+    var lg = await svgPng(location.origin + '/buildup-logo-dark.svg', 40);
+    if (lg) { var li = wb.addImage({ base64: lg.b64, extension: 'png' }); ws.addImage(li, { tl: { col: atX((849 - lg.w) / 2), row: 0.1 }, ext: { width: lg.w, height: lg.h }, editAs: 'oneCell' }); ws.getCell('A1').alignment = { horizontal: 'center' }; }
+    merge('A2:F2', 'MATERIAL TRANSFER NOTE', { font: { name: 'Arial', size: 14, bold: true }, al: { horizontal: 'center' } }); ws.getRow(2).height = 24;
+    cell('A3', 'TO', { font: { name: 'Arial', size: 10, bold: true }, al: { horizontal: 'center' } }); merge('B3:D3', n.to_text || '', { font: red }); merge('E3:F3', 'SR. NO. - E-' + n.note_no, { font: { name: 'Arial', size: 11, bold: true }, al: { horizontal: 'center' } });
+    cell('A4', 'FROM', { font: { name: 'Arial', size: 10, bold: true }, al: { horizontal: 'center' } }); merge('B4:D4', n.from_text || ''); merge('E4:F4', dmy(n.note_date), { al: { horizontal: 'center' } });
+    cell('A5', 'LOCATION', { font: { name: 'Arial', size: 9, bold: true }, al: { horizontal: 'center' } }); merge('B5:F5', n.location || '', { font: { name: 'Arial', size: 10, bold: true } });
+    [3, 4, 5].forEach(function (r) { ws.getRow(r).height = 22; });
+    var hdr = ['SR. NO.', 'CODE', 'PICTURE', 'QTY', 'DESCRIPTION', 'REMARKS'];
+    hdr.forEach(function (h, k) { var c = cell(String.fromCharCode(65 + k) + '7', h, { font: { name: 'Arial', size: 9, bold: true }, al: { horizontal: 'center' } }); c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F2F2' } }; });
+    var r = 8, lines = n.lines || [];
+    for (var k = 0; k < lines.length; k++) {
+      var l = lines[k], q = (l.qty == null ? '' : l.qty);
+      var qv = (l.unit && !/^nos$/i.test(l.unit)) ? q + ' ' + l.unit : (isNaN(+q) || q === '' ? q : +q);
+      cell('A' + r, k + 1, { al: { horizontal: 'center' } }); cell('B' + r, l.item_code || '', { al: { horizontal: 'center' } }); cell('C' + r, '');
+      cell('D' + r, qv, { al: { horizontal: 'center' } }); cell('E' + r, l.description || ''); cell('F' + r, l.remarks || '');
+      ws.getRow(r).height = 30;
+      if (l.photo) {
+        var ph = await photoB64(l.photo);
+        if (ph) { var maxW = 175, maxH = 105, s2 = Math.min(maxW / ph.w, maxH / ph.h); var w = Math.round(ph.w * s2), h = Math.round(ph.h * s2); ws.getRow(r).height = Math.max(30, Math.round(h * 0.75) + 10); var id = wb.addImage({ base64: ph.b64, extension: 'jpeg' }); ws.addImage(id, { tl: { col: atX(61 + 96 + Math.max(0, (187 - w) / 2)), row: r - 1 + 0.06 }, ext: { width: w, height: h }, editAs: 'oneCell' }); }
+      }
+      r++;
+    }
+    if (n.reason) { merge('A' + r + ':F' + r, '* ' + n.reason, { font: { name: 'Arial', size: 10, bold: true, color: { argb: 'FFCC0000' } } }); ws.getRow(r).height = 22; r++; }
+    var ob = ws.getCell('A' + r); merge('A' + r + ':F' + r, ''); ob.value = { richText: [{ text: 'ORDERED BY   ', font: F }, { text: n.ordered_by || '', font: { name: 'Arial', size: 10, bold: true } }] }; ws.getRow(r).height = 22; r += 3;
+    var B = { name: 'Arial', size: 10, bold: true, underline: true };
+    merge('A' + r + ':C' + r, 'PREPARED BY:-', { font: B, border: false }); merge('D' + r + ':F' + r, 'APPROVED BY:-', { font: B, border: false, al: { horizontal: 'right' } }); r++;
+    merge('A' + r + ':C' + r, n.prepared_title || '', { border: false }); merge('D' + r + ':F' + r, n.approved_title || '', { border: false, al: { horizontal: 'right' } }); r++;
+    merge('A' + r + ':C' + r, n.prepared_by || '', { border: false }); merge('D' + r + ':F' + r, n.approved_by || '', { border: false, al: { horizontal: 'right' } }); r += 3;
+    var top = { top: thin };
+    ['A', 'B', 'C'].forEach(function (c) { ws.getCell(c + r).border = top; }); ['E', 'F'].forEach(function (c) { ws.getCell(c + r).border = top; });
+    cell('A' + r, 'Signature', { border: false, font: { name: 'Arial', size: 9, color: { argb: 'FF555555' } } }); ws.getCell('A' + r).border = top;
+    cell('F' + r, 'Signature', { border: false, font: { name: 'Arial', size: 9, color: { argb: 'FF555555' } }, al: { horizontal: 'right' } }); ws.getCell('F' + r).border = top;
+    ws.pageSetup.printArea = 'A1:F' + r;
+    var buf = await wb.xlsx.writeBuffer();
+    var name = ('MTN E-' + n.note_no + ' - ' + (n.to_text || '')).replace(/[^\w .\-]+/g, ' ').replace(/\s+/g, ' ').trim() + '.xlsx';
+    var a = doc.createElement('a'); a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = name;
+    doc.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 2000);
+    say('Excel file saved: ' + name);
+  }
+  window.tfMtnXlsx = xlsx;
   // ---------- printable page (same layout as the paper form) ----------
   function page(n) {
     var logo = location.origin + '/buildup-logo-dark.svg';
@@ -128,7 +197,7 @@
       '.reason{color:#c00;font-weight:600;padding:8px 7px}.sig{display:flex;justify-content:space-between;margin-top:26px;font-size:12px}.sig>div{width:45%}.sig .r{text-align:right}.sig b{text-decoration:underline}.line{border-top:1px solid #111;margin-top:34px;padding-top:4px;font-size:11px;color:#444;width:70%}.sig .r .line{margin-left:auto}' +
       '.bar{max-width:190mm;margin:10px auto;display:flex;gap:8px;justify-content:flex-end}.bar button{font-size:14px;padding:9px 14px;border-radius:8px;border:0;background:#F15A24;color:#fff;cursor:pointer}' +
       '@media print{body{background:#fff}.sheet{margin:0;padding:0;max-width:none}.bar{display:none}}</style></head><body>' +
-      '<div class="bar"><button onclick="window.print()">Print / Save as PDF</button></div><div class="sheet">' +
+      '<div class="bar"><button onclick="window.tfXlsx&&window.tfXlsx()">Export to Excel</button><button onclick="window.print()">Print / Save as PDF</button></div><div class="sheet">' +
       '<div class="logo"><img src="' + E(logo) + '" alt="buildup"></div>' +
       '<table class="hd"><tr><td colspan="3" class="title">MATERIAL TRANSFER NOTE</td></tr>' +
       '<tr><th>TO</th><td class="red">' + E(n.to_text) + '</td><td class="right">SR. NO. - E-' + E(n.note_no) + '</td></tr>' +
@@ -143,7 +212,7 @@
   }
   function show(n, win) {
     var html = page(n);
-    if (win && !win.closed) { win.document.open(); win.document.write(html); win.document.close(); return; }
+    if (win && !win.closed) { win.document.open(); win.document.write(html); win.document.close(); try { win.tfXlsx = function () { xlsx(n, win.document); }; } catch (e) {} return; }
     var fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
     document.body.appendChild(fr); fr.contentDocument.open(); fr.contentDocument.write(html); fr.contentDocument.close();
     setTimeout(function () { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) {} setTimeout(function () { fr.remove(); }, 60000); }, 900);
