@@ -154,7 +154,8 @@
     '#items article.item.tfc .photo{width:100%;overflow:hidden !important;min-height:0 !important;contain:size;position:relative}' +
     '#items article.item.tfc .photo img{max-height:100%}' +
     '#items .tfc-add{gap:6px}#items .tfc-add>button{font-size:13px !important;padding:8px 8px !important;letter-spacing:0;overflow:hidden;text-overflow:ellipsis}' +
-    '#items .tfc-step button{min-width:26px}#items .tfc-step input{width:34px !important}';
+    '#items .tfc-step button{min-width:26px}#items .tfc-step input{width:34px !important}' +
+    '@media (max-width:600px){#items .tfc-add{flex-wrap:wrap}#items .tfc-step{flex:1 1 100%;justify-content:space-between}#items .tfc-step input{flex:1 1 auto;width:auto !important}#items .tfc-step button{min-width:40px}#items .tfc-add>button{flex:1 1 100%}}';
   document.head.appendChild(css);
   var t = null;
   function soon() { if (t) return; t = setTimeout(function () { t = null; run(); }, 60); }
