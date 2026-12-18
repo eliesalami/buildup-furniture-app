@@ -51,7 +51,7 @@
     var to = tr.length ? whName(tr[0].to_wh, d) : (anyTrash ? 'TRASH' : '');
     var loc = tr.length ? (tr[0].to_wh === 'uaq' ? 'UMM AL QUWAIN' : 'AL QUOZ') : (anyTrash ? 'AL QUOZ' : '');
     var dates = rows.map(function (m) { return m.moved_on || String(m.created_at || '').slice(0, 10); }).filter(Boolean).sort();
-    var date = dates.length ? dates[dates.length - 1] : iso(new Date());
+    var date = iso(new Date()); // the date the note is created
     var reasons = []; rows.forEach(function (m) { [m.kind === 'transfer' ? '' : m.reason, m.note].forEach(function (x) { x = String(x || '').trim(); if (x && reasons.indexOf(x) < 0) reasons.push(x); }); });
     var who = []; rows.forEach(function (m) { if (m.created_by_name && who.indexOf(m.created_by_name) < 0) who.push(m.created_by_name); });
     var lines = rows.map(function (m) {
@@ -67,9 +67,9 @@
       f('mnTo', 'TO (person, site or TRASH)', to) + f('mnFrom', 'FROM', whName(fromWh, d)) + f('mnLoc', 'LOCATION', loc) +
       '<div><label class="small muted">DATE</label><input id="mnDate" type="date" ' + inp + ' value="' + E(date) + '"></div>' +
       f('mnReason', 'Reason / note (printed under the items)', reasons.join(' · '), true) +
-      f('mnOrdered', 'ORDERED BY', d.ordered_by || '') +
-      f('mnPrep', 'PREPARED BY (name)', d.prepared_by || who[0] || '') + f('mnPrepT', 'Prepared by – title', d.prepared_title || 'Logistic Manager') +
-      f('mnAppr', 'APPROVED BY (name)', d.approved_by || '') + f('mnApprT', 'Approved by – title', d.approved_title || 'Director (Engineering)') +
+      f('mnOrdered', 'ORDERED BY', 'ENG. WASEEM ABULKHIER') +
+      f('mnPrep', 'PREPARED BY (name)', 'Elie Salami') + f('mnPrepT', 'Prepared by – title', 'Store Manager') +
+      f('mnAppr', 'APPROVED BY (name)', 'ENG. WASEEM ABULKHIER') + f('mnApprT', 'Approved by – title', 'Director (Engineering)') +
       '</div><div style="margin-top:12px;max-height:38vh;overflow:auto"><table style="width:100%;min-width:0"><thead><tr><th>Code</th><th>Description</th><th>Qty</th><th>Remarks</th></tr></thead><tbody>' +
       lines.map(function (l, k) { return '<tr><td><b>' + E(l.item_code) + '</b></td><td class="small">' + E(l.description) + '</td><td><input class="mnQty" data-k="' + k + '" type="number" min="1" value="' + l.qty + '" style="width:64px"></td><td><input class="mnRem" data-k="' + k + '" ' + inp + ' value="' + E(l.remarks) + '"></td></tr>'; }).join('') +
       '</tbody></table></div><p class="muted small" style="margin:8px 0 0">The note gets the next number and is saved, so printing it again later shows the same number. Stock is not changed by this.</p>';
