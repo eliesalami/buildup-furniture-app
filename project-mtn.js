@@ -1,6 +1,6 @@
 /* Material Transfer Note: turn stock out, transfers, archives and deletions from Item Movement
    into the company's Material Transfer Note form (printable / save as PDF).
-   Notes are numbered (from 846) and saved in public.transfer_notes, so a reprint keeps its number. */
+   Notes are numbered E-1, E-2, ... and saved in public.transfer_notes, so a reprint keeps its number. */
 (function () {
   'use strict';
   if (window.__tfMtn) return; window.__tfMtn = true;
@@ -33,7 +33,7 @@
       r.data.forEach(function (n) {
         (n.source_ids || []).forEach(function (u) {
           var el = root.querySelector('.tfm-mtn[data-uid="' + CSS.escape(u) + '"]'); if (!el) return;
-          var a = document.createElement('a'); a.href = '#'; a.textContent = 'MTN ' + n.note_no; a.title = 'Open Material Transfer Note ' + n.note_no;
+          var a = document.createElement('a'); a.href = '#'; a.textContent = 'MTN E-' + n.note_no; a.title = 'Open Material Transfer Note E-' + n.note_no;
           a.style.cssText = 'display:block;font-size:11px;color:#F15A24;margin-top:3px;white-space:nowrap';
           a.onclick = function (e) { e.preventDefault(); openNote(n.note_no); };
           el.appendChild(a);
@@ -81,7 +81,7 @@
       if (r.error || !r.data || !r.data.length) return;
       var box = root.querySelector('#tfmnExisting'); if (!box) return;
       box.innerHTML = '<div style="border:1px solid #7a5a1a;background:rgba(230,180,60,.12);border-radius:10px;padding:8px 10px;margin-bottom:10px;font-size:13px">Some of these lines are already in ' +
-        r.data.map(function (n) { return '<a href="#" data-n="' + n.note_no + '" style="color:#F15A24">MTN ' + n.note_no + '</a>'; }).join(', ') + '. Open it to reprint, or create a new note.</div>';
+        r.data.map(function (n) { return '<a href="#" data-n="' + n.note_no + '" style="color:#F15A24">MTN E-' + n.note_no + '</a>'; }).join(', ') + '. Open it to reprint, or create a new note.</div>';
       box.querySelectorAll('a[data-n]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); openNote(+a.dataset.n); }; });
     });
     root.querySelector('#mnMake').onclick = async function () {
@@ -99,7 +99,7 @@
       b.disabled = true; b.textContent = 'Saving…';
       var r = await sbc().from('transfer_notes').insert(rec).select().single();
       if (r.error) { b.disabled = false; b.textContent = 'Create note'; if (win) win.close(); say(r.error.message); return; }
-      say('Material Transfer Note ' + r.data.note_no + ' created');
+      say('Material Transfer Note E-' + r.data.note_no + ' created');
       show(r.data, win);
       try { window.tfOpenItemMovement(); } catch (e) { closeModal(); }
     };
@@ -120,7 +120,7 @@
     var rows = (n.lines || []).map(function (l, k) {
       return '<tr><td class="c">' + (k + 1) + '</td><td class="c">' + E(l.item_code) + '</td><td class="pic">' + (l.photo ? '<img src="' + E(l.photo) + '">' : '') + '</td><td class="c">' + E(l.qty) + (l.unit && !/^nos$/i.test(l.unit) ? ' ' + E(l.unit) : '') + '</td><td>' + E(l.description) + '</td><td>' + E(l.remarks) + '</td></tr>';
     }).join('');
-    return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>MTN ' + n.note_no + '</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
+    return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>MTN E-' + n.note_no + '</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
       '@page{size:A4;margin:14mm}body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:0;background:#f2f2f2}.sheet{background:#fff;max-width:190mm;margin:12px auto;padding:10mm 8mm}' +
       '.logo{text-align:center;margin-bottom:10px}.logo img{height:46px}table{width:100%;border-collapse:collapse}td,th{border:1px solid #222;padding:6px 7px;font-size:12px;vertical-align:middle}' +
       '.title{text-align:center;font-weight:700;font-size:16px;letter-spacing:.5px}.hd th{width:16%;font-size:11px;text-align:center}.red{color:#c00;font-weight:700;font-size:13px}.right{text-align:center;width:22%}' +
@@ -131,7 +131,7 @@
       '<div class="bar"><button onclick="window.print()">Print / Save as PDF</button></div><div class="sheet">' +
       '<div class="logo"><img src="' + E(logo) + '" alt="buildup"></div>' +
       '<table class="hd"><tr><td colspan="3" class="title">MATERIAL TRANSFER NOTE</td></tr>' +
-      '<tr><th>TO</th><td class="red">' + E(n.to_text) + '</td><td class="right">SR. NO. - ' + E(n.note_no) + '</td></tr>' +
+      '<tr><th>TO</th><td class="red">' + E(n.to_text) + '</td><td class="right">SR. NO. - E-' + E(n.note_no) + '</td></tr>' +
       '<tr><th>FROM</th><td>' + E(n.from_text) + '</td><td class="right">' + E(dmy(n.note_date)) + '</td></tr>' +
       '<tr><th>LOCATION</th><td colspan="2"><b>' + E(n.location) + '</b></td></tr></table>' +
       '<table class="items"><thead><tr><th>SR. NO.</th><th>CODE</th><th>PICTURE</th><th>QTY</th><th>DESCRIPTION</th><th>REMARKS</th></tr></thead><tbody>' + rows +
