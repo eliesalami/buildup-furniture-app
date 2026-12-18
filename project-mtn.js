@@ -130,21 +130,21 @@
       im.onerror = function () { res(null); }; im.src = url;
     });
   }
-  var PX = [61, 96, 187, 61, 271, 173];
+  var PX = [61, 96, 229, 61, 257, 159];
   function atX(x) { for (var c = 0; c < PX.length; c++) { if (x < PX[c]) return c + x / PX[c]; x -= PX[c]; } return PX.length - 0.01; }
   async function xlsx(n, doc) {
     doc = doc || document;
     if (!window.ExcelJS) { say('Excel library did not load. Refresh and try again.'); return; }
     say('Preparing Excel file…');
     var wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('MTN E-' + n.note_no, { pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } } });
-    ws.columns = [{ width: 8 }, { width: 13 }, { width: 26 }, { width: 8 }, { width: 38 }, { width: 24 }];
+    ws.columns = [{ width: 8 }, { width: 13 }, { width: 32 }, { width: 8 }, { width: 36 }, { width: 22 }];
     var thin = { style: 'thin', color: { argb: 'FF222222' } }, box = { top: thin, left: thin, bottom: thin, right: thin };
     var F = { name: 'Arial', size: 10 }, red = { name: 'Arial', size: 11, bold: true, color: { argb: 'FFCC0000' } };
     function cell(ref, v, o) { var c = ws.getCell(ref); c.value = v; c.font = (o && o.font) || F; c.alignment = Object.assign({ vertical: 'middle', wrapText: true }, (o && o.al) || {}); if (!o || o.border !== false) c.border = box; return c; }
     function merge(r, v, o) { ws.mergeCells(r); var a = r.split(':'); cell(a[0], v, o); var rng = ws.getCell(a[0]); ws.getCell(a[1]); if (!o || o.border !== false) { var m = /([A-Z])(\d+):([A-Z])(\d+)/.exec(r); for (var col = m[1].charCodeAt(0); col <= m[3].charCodeAt(0); col++) for (var row = +m[2]; row <= +m[4]; row++) ws.getCell(String.fromCharCode(col) + row).border = box; } return rng; }
     ws.mergeCells('A1:F1'); ws.getRow(1).height = 48;
     var lg = await svgPng(location.origin + '/buildup-logo-dark.svg', 40);
-    if (lg) { var li = wb.addImage({ base64: lg.b64, extension: 'png' }); ws.addImage(li, { tl: { col: atX((849 - lg.w) / 2), row: 0.1 }, ext: { width: lg.w, height: lg.h }, editAs: 'oneCell' }); ws.getCell('A1').alignment = { horizontal: 'center' }; }
+    if (lg) { var li = wb.addImage({ base64: lg.b64, extension: 'png' }); ws.addImage(li, { tl: { col: atX((863 - lg.w) / 2), row: 0.1 }, ext: { width: lg.w, height: lg.h }, editAs: 'oneCell' }); ws.getCell('A1').alignment = { horizontal: 'center' }; }
     merge('A2:F2', 'MATERIAL TRANSFER NOTE', { font: { name: 'Arial', size: 14, bold: true }, al: { horizontal: 'center' } }); ws.getRow(2).height = 24;
     cell('A3', 'TO', { font: { name: 'Arial', size: 10, bold: true }, al: { horizontal: 'center' } }); merge('B3:D3', n.to_text || '', { font: red }); merge('E3:F3', 'SR. NO. - E-' + n.note_no, { font: { name: 'Arial', size: 11, bold: true }, al: { horizontal: 'center' } });
     cell('A4', 'FROM', { font: { name: 'Arial', size: 10, bold: true }, al: { horizontal: 'center' } }); merge('B4:D4', n.from_text || ''); merge('E4:F4', dmy(n.note_date), { al: { horizontal: 'center' } });
@@ -158,15 +158,15 @@
       var qv = (l.unit && !/^nos$/i.test(l.unit)) ? q + ' ' + l.unit : (isNaN(+q) || q === '' ? q : +q);
       cell('A' + r, k + 1, { al: { horizontal: 'center' } }); cell('B' + r, l.item_code || '', { al: { horizontal: 'center' } }); cell('C' + r, '');
       cell('D' + r, qv, { al: { horizontal: 'center' } }); cell('E' + r, l.description || ''); cell('F' + r, l.remarks || '');
-      ws.getRow(r).height = 30;
+      ws.getRow(r).height = l.photo ? 130 : 40;
       if (l.photo) {
         var ph = await photoB64(l.photo);
-        if (ph) { var maxW = 175, maxH = 105, s2 = Math.min(maxW / ph.w, maxH / ph.h); var w = Math.round(ph.w * s2), h = Math.round(ph.h * s2); ws.getRow(r).height = Math.max(30, Math.round(h * 0.75) + 10); var id = wb.addImage({ base64: ph.b64, extension: 'jpeg' }); ws.addImage(id, { tl: { col: atX(61 + 96 + Math.max(0, (187 - w) / 2)), row: r - 1 + 0.06 }, ext: { width: w, height: h }, editAs: 'oneCell' }); }
+        if (ph) { var maxW = 215, maxH = 160, s2 = Math.min(maxW / ph.w, maxH / ph.h); var w = Math.round(ph.w * s2), h = Math.round(ph.h * s2); var id = wb.addImage({ base64: ph.b64, extension: 'jpeg' }); ws.addImage(id, { tl: { col: atX(61 + 96 + Math.max(0, (229 - w) / 2)), row: r - 1 + Math.max(0.02, (173 - h) / 2 / 173) }, ext: { width: w, height: h }, editAs: 'oneCell' }); }
       }
       r++;
     }
-    if (n.reason) { merge('A' + r + ':F' + r, '* ' + n.reason, { font: { name: 'Arial', size: 10, bold: true, color: { argb: 'FFCC0000' } } }); ws.getRow(r).height = 22; r++; }
-    var ob = ws.getCell('A' + r); merge('A' + r + ':F' + r, ''); ob.value = { richText: [{ text: 'ORDERED BY   ', font: F }, { text: n.ordered_by || '', font: { name: 'Arial', size: 10, bold: true } }] }; ws.getRow(r).height = 22; r += 3;
+    if (n.reason) { merge('A' + r + ':F' + r, '* ' + n.reason, { font: { name: 'Arial', size: 11, bold: true, color: { argb: 'FFCC0000' } } }); ws.getRow(r).height = Math.max(42, Math.ceil(String(n.reason).length / 85) * 17 + 14); r++; }
+    var ob = ws.getCell('A' + r); merge('A' + r + ':F' + r, ''); ob.value = { richText: [{ text: 'ORDERED BY   ', font: F }, { text: n.ordered_by || '', font: { name: 'Arial', size: 10, bold: true } }] }; ws.getRow(r).height = 28; r += 3;
     var B = { name: 'Arial', size: 10, bold: true, underline: true };
     merge('A' + r + ':C' + r, 'PREPARED BY:-', { font: B, border: false }); merge('D' + r + ':F' + r, 'APPROVED BY:-', { font: B, border: false, al: { horizontal: 'right' } }); r++;
     merge('A' + r + ':C' + r, n.prepared_title || '', { border: false }); merge('D' + r + ':F' + r, n.approved_title || '', { border: false, al: { horizontal: 'right' } }); r++;
