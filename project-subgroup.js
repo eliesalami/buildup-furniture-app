@@ -16,12 +16,13 @@
 
   function ensureField() {
     var sel = $('tfSub'); if (sel) return sel;
-    var cat = $('category'); if (!cat) return null;
-    var field = cat.closest('.field'); if (!field) return null;
-    var f = document.createElement('div'); f.className = 'field'; f.id = 'tfSubField';
-    f.innerHTML = '<label for="tfSub">Sub-group</label><select id="tfSub" disabled title="Choose a category first"><option value="">All</option></select>';
-    field.parentNode.insertBefore(f, field.nextSibling);
-    sel = f.querySelector('select');
+    var cat = $('category'); if (!cat || !cat.parentNode) return null;
+    // Sit inside the Category box, next to the category list (no new row).
+    var row = document.createElement('div'); row.className = 'tf-catrow';
+    cat.parentNode.insertBefore(row, cat); row.appendChild(cat);
+    sel = document.createElement('select'); sel.id = 'tfSub'; sel.setAttribute('aria-label', 'Sub-group');
+    sel.innerHTML = '<option value="">Sub-group: All</option>';
+    row.appendChild(sel);
     sel.addEventListener('change', function () { wanted = sel.value; render(); });
     var clr = $('clear'); if (clr) clr.addEventListener('click', function () { wanted = ''; sel.value = ''; });
     return sel;
@@ -41,11 +42,12 @@
     var sig = cat + '|' + ks.map(function (k) { return k + ':' + counts[k]; }).join(',');
     if (sel.dataset.sig !== sig) {
       sel.dataset.sig = sig;
-      sel.innerHTML = '<option value="">' + (ks.length ? 'All (' + ks.length + ')' : 'All') + '</option>' +
+      sel.innerHTML = '<option value="">Sub-group: All' + (ks.length ? ' (' + ks.length + ')' : '') + '</option>' +
         ks.map(function (k) { return '<option value="' + E(k) + '">' + E(names[k]) + ' (' + counts[k] + ')</option>'; }).join('');
     }
     sel.disabled = !ks.length;
-    sel.title = !cat ? 'Choose a category first' : (ks.length ? 'Show one sub-group of this category' : 'This category has no sub-groups');
+    var row = sel.parentNode; if (row && row.classList) row.classList.toggle('tf-has-sub', !!ks.length);
+    sel.title = 'Sub-group of this category';
     if (sel.value !== wanted) sel.value = wanted;
   }
 
@@ -91,11 +93,16 @@
     if (cat && String(cat.value) !== String(it.category_id)) { cat.value = String(it.category_id); lastCat = cat.value; }
     wanted = key(s);
     render();
-    var top = $('tfSubField'); if (top && top.scrollIntoView) top.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    var top = $('tfSub'); if (top && top.scrollIntoView) top.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, true);
 
   var css = document.createElement('style');
-  css.textContent = '#items .tfc-sub{cursor:pointer}#items .tfc-sub:hover{text-decoration:underline}#tfSub:disabled{opacity:.55}';
+  css.textContent = '#items .tfc-sub{cursor:pointer}#items .tfc-sub:hover{text-decoration:underline}' +
+    '.tf-catrow{display:flex !important;gap:6px;align-items:center;min-width:0;width:100%}' +
+    '.tf-catrow>select{min-width:0 !important}' +
+    '.tf-catrow>#category{flex:1 1 0 !important}' +
+    '.tf-catrow>#tfSub{display:none !important;flex:1 1 0 !important;font-size:12px !important}' +
+    '.tf-catrow.tf-has-sub>#tfSub{display:block !important}';
   document.head.appendChild(css);
   if (document.readyState !== 'loading') { try { apply(); } catch (e) {} }
 })();
