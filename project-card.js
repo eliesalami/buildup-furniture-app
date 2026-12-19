@@ -158,18 +158,13 @@
     '@media (max-width:600px){#items .tfc-add{flex-wrap:wrap}#items .tfc-step{flex:1 1 100%;justify-content:space-between}#items .tfc-step input{flex:1 1 auto;width:auto !important}#items .tfc-step button{min-width:40px}#items .tfc-add>button{flex:1 1 100%}}';
   document.head.appendChild(css);
   var t = null;
-  function soon(muts) {
-    // new cards: give them their layout straight away (before the screen is drawn), so the old layout never flashes
-    if (muts && muts.some && muts.some(function (m) { return Array.prototype.some.call(m.addedNodes || [], function (n) { return n.nodeType === 1 && (n.matches && n.matches('article.item:not(.tfc)') || (n.querySelector && n.querySelector('article.item:not(.tfc)'))); }); })) { run(); return; }
-    if (t) return; t = setTimeout(function () { t = null; run(); }, 60);
-  }
+  function soon() { if (t) return; t = setTimeout(function () { t = null; run(); }, 60); }
   function start() {
     var host = document.getElementById('items');
     if (!host) { setTimeout(start, 400); return; }
     new MutationObserver(soon).observe(host, { childList: true, subtree: true });
-    ['startDate', 'endDate'].forEach(function (id) { var el = document.getElementById(id); if (el) el.addEventListener('change', function () { soon(); }); });
+    ['startDate', 'endDate'].forEach(function (id) { var el = document.getElementById(id); if (el) el.addEventListener('change', soon); });
     run();
   }
-  window.tfCardRun = run;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
