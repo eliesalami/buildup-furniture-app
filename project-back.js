@@ -5,7 +5,7 @@
   if (window.__tfBack) return; window.__tfBack = true;
   function g(n) { try { return eval(n); } catch (e) { return window[n]; } }
   function call(n) { var f = g(n); if (typeof f === 'function') { f(); return true; } return false; }
-  var PAGES = ['dashboardView', 'projectDetailsPage', 'catalogView', 'bookingsView', 'projectsView', 'activityView', 'tfReportsView', 'tf-project-calendar-view'];
+  var PAGES = ['tf-project-calendar-view', 'tfReportsView', 'dashboardView', 'projectDetailsPage', 'catalogView', 'bookingsView', 'projectsView', 'activityView'];
   function current() {
     for (var k = 0; k < PAGES.length; k++) { var el = document.getElementById(PAGES[k]); if (el && !el.classList.contains('hidden')) return PAGES[k]; }
     return null;
