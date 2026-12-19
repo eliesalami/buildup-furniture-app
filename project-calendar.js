@@ -257,7 +257,10 @@
   $cal('tfcal-period').textContent=title;
   root.querySelectorAll('[data-tfcal-view]').forEach(b=>b.classList.toggle('active',b.getAttribute('data-tfcal-view')===state.view));
   let content=state.view==='month'?renderMonth(events):state.view==='week'?renderWeekView(events):renderAgenda(agendaEvents);
-  if(!list.length)content='<div class="tfcal-empty">No projects match these filters. Try showing all projects or all booking statuses.</div>';
+  // keep the days and dates visible; only add a short note when no project matches
+  const anyProjects=Array.isArray(projects)&&projects.some(p=>p.status!=='cancelled');
+  if(!list.length&&anyProjects&&state.view!=='agenda')content='<div class="tfcal-nonote" style="padding:8px 12px;margin-bottom:10px;border:1px dashed #3a4246;border-radius:10px;color:#9aa3a8;font-size:13px">No projects match these filters. Try showing all projects or all booking statuses.</div>'+content;
+  else if(!list.length&&state.view==='agenda')content='<div class="tfcal-empty">'+(anyProjects?'No projects match these filters.':'No projects scheduled yet.')+'</div>';
   $cal('tfcal-calendar-main').innerHTML=content;
   const debug=$cal('tfcal-debug');
   if(debug&&new URLSearchParams(location.search).get('calendar-debug')==='1'){
