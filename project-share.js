@@ -63,8 +63,9 @@
     x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H);
     try { var logo = await loadImg('/buildup-logo-dark.svg'); x.drawImage(logo, P - 6, 38, 270, 270 * 176 / 687); } catch (e) { x.fillStyle = '#0a0a0a'; x.font = '700 50px ' + F; x.fillText('Buildup', P, 92); }
     x.fillStyle = '#6b6b6b'; x.font = '500 26px ' + F; x.textAlign = 'right'; x.fillText('Furniture catalogue', W - P, 90); x.textAlign = 'left';
-    if (im) { var s = Math.min(pw / im.width, ph / im.height), w = im.width * s, h = im.height * s; x.drawImage(im, P + (pw - w) / 2, top + (ph - h) / 2, w, h); }
+    if (im) { var ip = 22, s = Math.min((pw - 2 * ip) / im.width, (ph - 2 * ip) / im.height), w = im.width * s, h = im.height * s; x.drawImage(im, P + (pw - w) / 2, top + (ph - h) / 2, w, h); }
     else { x.fillStyle = '#f3f3f1'; x.fillRect(P, top, pw, ph); x.fillStyle = '#9a9a9a'; x.font = '500 34px ' + F; x.textAlign = 'center'; x.fillText('No photo', W / 2, top + ph / 2); x.textAlign = 'left'; }
+    x.strokeStyle = '#d6d6d3'; x.lineWidth = 3; x.strokeRect(P + 1.5, top + 1.5, pw - 3, ph);
     x.fillStyle = '#FF4900'; x.fillRect(P, top + ph, pw, 8);
     var y = top + ph + 8 + 66;
     x.fillStyle = '#FF4900'; x.font = '700 40px ' + F; x.fillText(i.item_code || 'No code', P, y);
