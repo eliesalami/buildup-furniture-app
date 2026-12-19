@@ -25,25 +25,37 @@
     function picked() { return Array.prototype.slice.call(root.querySelectorAll('.tfm-pick:checked')).map(function (c) { return byUid[c.dataset.uid]; }).filter(Boolean); }
     function sync() { var n = picked().length; btn.disabled = !n; btn.textContent = n ? 'Transfer Note (' + n + ')' : 'Transfer Note'; }
     root.querySelectorAll('.tfm-pick').forEach(function (c) { c.addEventListener('change', sync); });
-    btn.onclick = function () { var rows = picked(); if (rows.length) form(rows); };
+    btn.onclick = async function () {
+      var rows = picked(); if (!rows.length) return;
+      var ids = rows.map(uidOf);
+      var r = await sbc().from('transfer_notes').select('note_no,source_ids').overlaps('source_ids', ids).order('note_no');
+      var done = {}; ((r && r.data) || []).forEach(function (n) { (n.source_ids || []).forEach(function (u) { if (done[u] == null) done[u] = n.note_no; }); });
+      var fresh = rows.filter(function (m) { return done[uidOf(m)] == null; });
+      var old = []; rows.forEach(function (m) { var no = done[uidOf(m)]; if (no != null && old.indexOf(no) < 0) old.push(no); });
+      if (!fresh.length) { say('Already in Material Transfer Note ' + old.map(function (x) { return 'E-' + x; }).join(', ') + ' – opening it'); openNote(old[0]); return; }
+      form(fresh, old);
+    };
     sync();
     var uids = Object.keys(byUid); if (!uids.length) return;
     sbc().from('transfer_notes').select('note_no,source_ids').overlaps('source_ids', uids).then(function (r) {
       if (r.error || !r.data) return;
       r.data.forEach(function (n) {
         (n.source_ids || []).forEach(function (u) {
-          var el = root.querySelector('.tfm-mtn[data-uid="' + CSS.escape(u) + '"]'); if (!el) return;
+          var el = root.querySelector('.tfm-mtn[data-uid="' + CSS.escape(u) + '"]'); if (!el || el.querySelector('a')) return;
+          var cb = root.querySelector('.tfm-pick[data-uid="' + CSS.escape(u) + '"]'); if (cb) { cb.checked = false; cb.remove(); }
           var a = document.createElement('a'); a.href = '#'; a.textContent = 'MTN E-' + n.note_no; a.title = 'Open Material Transfer Note E-' + n.note_no;
           a.style.cssText = 'display:block;font-size:11px;color:#F15A24;margin-top:3px;white-space:nowrap';
           a.onclick = function (e) { e.preventDefault(); openNote(n.note_no); };
           el.appendChild(a);
         });
       });
+      sync();
     });
   };
 
   // ---------- form ----------
-  function form(rows) {
+  function uidOf(m) { return m.kind === 'transfer' ? m.id : 'sm:' + m.id; }
+  function form(rows, skipped) {
     var d = defs();
     var tr = rows.filter(function (m) { return m.kind === 'transfer'; });
     var anyTrash = rows.some(function (m) { return m.kind === 'removed' || TRASH.test((m.reason || '') + ' ' + (m.note || '')); });
@@ -62,7 +74,7 @@
     });
     var inp = 'style="width:100%;background:#101214;color:#f5f6f6;border:1px solid #343a3e;border-radius:8px;padding:8px"';
     var f = function (id, label, val, full) { return '<div' + (full ? ' style="grid-column:1/-1"' : '') + '><label class="small muted">' + label + '</label><input id="' + id + '" ' + inp + ' value="' + E(val) + '"></div>'; };
-    var body = '<div id="tfmnExisting"></div>' +
+    var body = '<div id="tfmnExisting">' + (skipped && skipped.length ? '<div style="border:1px solid #7a5a1a;background:rgba(230,180,60,.12);border-radius:10px;padding:8px 10px;margin-bottom:10px;font-size:13px">Lines already in ' + skipped.map(function (x) { return 'MTN E-' + x; }).join(', ') + ' were left out – each movement keeps one note number.</div>' : '') + '</div>' +
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px">' +
       f('mnTo', 'TO (person, site or TRASH)', to) + f('mnFrom', 'FROM', whName(fromWh, d)) + f('mnLoc', 'LOCATION', loc) +
       '<div><label class="small muted">DATE</label><input id="mnDate" type="date" ' + inp + ' value="' + E(date) + '"></div>' +
@@ -72,16 +84,16 @@
       f('mnAppr', 'APPROVED BY (name)', 'ENG. WASEEM ABULKHIER') + f('mnApprT', 'Approved by – title', 'Director (Engineering)') +
       '</div><div style="margin-top:12px;max-height:38vh;overflow:auto"><table style="width:100%;min-width:0"><thead><tr><th>Code</th><th>Description</th><th>Qty</th><th>Remarks</th></tr></thead><tbody>' +
       lines.map(function (l, k) { return '<tr><td><b>' + E(l.item_code) + '</b></td><td class="small">' + E(l.description) + '</td><td><input class="mnQty" data-k="' + k + '" type="number" min="1" value="' + l.qty + '" style="width:64px"></td><td><input class="mnRem" data-k="' + k + '" ' + inp + ' value="' + E(l.remarks) + '"></td></tr>'; }).join('') +
-      '</tbody></table></div><p class="muted small" style="margin:8px 0 0">The note gets the next number and is saved, so printing it again later shows the same number. Stock is not changed by this.</p>';
+      '</tbody></table></div><p class="muted small" style="margin:8px 0 0">The note gets the next number once and is saved. To print or export it again, use its MTN E-… link in Item Movement – it keeps the same number. Stock is not changed by this.</p>';
     modal('Material Transfer Note', body, '<button type="button" id="mnBack">Back</button><button type="button" class="primary" id="mnMake">Create note</button>');
     var root = document.getElementById('modalRoot');
     root.querySelector('#mnBack').onclick = function () { try { window.tfOpenItemMovement(); } catch (e) { closeModal(); } };
     var uids = lines.map(function (l) { return l.uid; });
-    sbc().from('transfer_notes').select('note_no,source_ids').overlaps('source_ids', uids).then(function (r) {
+    if (0) sbc().from('transfer_notes').select('note_no,source_ids').overlaps('source_ids', uids).then(function (r) {
       if (r.error || !r.data || !r.data.length) return;
       var box = root.querySelector('#tfmnExisting'); if (!box) return;
       box.innerHTML = '<div style="border:1px solid #7a5a1a;background:rgba(230,180,60,.12);border-radius:10px;padding:8px 10px;margin-bottom:10px;font-size:13px">Some of these lines are already in ' +
-        r.data.map(function (n) { return '<a href="#" data-n="' + n.note_no + '" style="color:#F15A24">MTN E-' + n.note_no + '</a>'; }).join(', ') + '. Open it to reprint, or create a new note.</div>';
+        r.data.map(function (n) { return '<a href="#" data-n="' + n.note_no + '" style="color:#F15A24">MTN E-' + n.note_no + '</a>'; }).join(', ') + '. Open it to reprint.</div>';
       box.querySelectorAll('a[data-n]').forEach(function (a) { a.onclick = function (e) { e.preventDefault(); openNote(+a.dataset.n); }; });
     });
     root.querySelector('#mnMake').onclick = async function () {
@@ -144,7 +156,7 @@
     function merge(r, v, o) { ws.mergeCells(r); var a = r.split(':'); cell(a[0], v, o); var rng = ws.getCell(a[0]); ws.getCell(a[1]); if (!o || o.border !== false) { var m = /([A-Z])(\d+):([A-Z])(\d+)/.exec(r); for (var col = m[1].charCodeAt(0); col <= m[3].charCodeAt(0); col++) for (var row = +m[2]; row <= +m[4]; row++) ws.getCell(String.fromCharCode(col) + row).border = box; } return rng; }
     ws.mergeCells('A1:F1'); ws.getRow(1).height = 48;
     var lg = await svgPng(location.origin + '/buildup-logo-dark.svg', 40);
-    if (lg) { var li = wb.addImage({ base64: lg.b64, extension: 'png' }); ws.addImage(li, { tl: { col: atX((863 - lg.w) / 2), row: 0.1 }, ext: { width: lg.w, height: lg.h }, editAs: 'oneCell' }); ws.getCell('A1').alignment = { horizontal: 'center' }; }
+    if (lg) { var li = wb.addImage({ base64: lg.b64, extension: 'png' }); var lx = Math.round((863 - lg.w) / 2), lc = 0; while (lc < 5 && lx >= PX[lc]) { lx -= PX[lc]; lc++; } ws.addImage(li, { tl: { nativeCol: lc, nativeColOff: lx * 9525, nativeRow: 0, nativeRowOff: 10 * 9525 }, ext: { width: lg.w, height: lg.h }, editAs: 'oneCell' }); ws.getCell('A1').alignment = { horizontal: 'center' }; }
     merge('A2:F2', 'MATERIAL TRANSFER NOTE', { font: { name: 'Arial', size: 14, bold: true }, al: { horizontal: 'center' } }); ws.getRow(2).height = 24;
     cell('A3', 'TO', { font: { name: 'Arial', size: 10, bold: true }, al: { horizontal: 'center' } }); merge('B3:D3', n.to_text || '', { font: red }); merge('E3:F3', 'SR. NO. - E-' + n.note_no, { font: { name: 'Arial', size: 11, bold: true }, al: { horizontal: 'center' } });
     cell('A4', 'FROM', { font: { name: 'Arial', size: 10, bold: true }, al: { horizontal: 'center' } }); merge('B4:D4', n.from_text || ''); merge('E4:F4', dmy(n.note_date), { al: { horizontal: 'center' } });
@@ -161,7 +173,7 @@
       ws.getRow(r).height = l.photo ? 130 : 40;
       if (l.photo) {
         var ph = await photoB64(l.photo);
-        if (ph) { var maxW = 215, maxH = 160, s2 = Math.min(maxW / ph.w, maxH / ph.h); var w = Math.round(ph.w * s2), h = Math.round(ph.h * s2); var id = wb.addImage({ base64: ph.b64, extension: 'jpeg' }); ws.addImage(id, { tl: { col: atX(61 + 96 + Math.max(0, (229 - w) / 2)), row: r - 1 + Math.max(0.02, (173 - h) / 2 / 173) }, ext: { width: w, height: h }, editAs: 'oneCell' }); }
+        if (ph) { var maxW = 215, maxH = 160, s2 = Math.min(maxW / ph.w, maxH / ph.h); var w = Math.round(ph.w * s2), h = Math.round(ph.h * s2); var id = wb.addImage({ base64: ph.b64, extension: 'jpeg' }); var ox = Math.max(4, Math.round((229 - w) / 2)), oy = Math.max(4, Math.round((173 - h) / 2)), EMU = 9525; ws.addImage(id, { tl: { nativeCol: 2, nativeColOff: ox * EMU, nativeRow: r - 1, nativeRowOff: oy * EMU }, br: { nativeCol: 2, nativeColOff: (ox + w) * EMU, nativeRow: r - 1, nativeRowOff: (oy + h) * EMU }, editAs: 'twoCell' }); }
       }
       r++;
     }
