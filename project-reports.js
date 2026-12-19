@@ -441,6 +441,7 @@
       d.onclick = function () { window.tfOpenReports(); }; row.appendChild(d); if (!row.parentNode) actions.appendChild(row);
     }
   }
+  window.tfReportsDash = function () { try { wire(); } catch (e) {} };
   var t = null;
   new MutationObserver(function () { if (t) return; t = setTimeout(function () { t = null; try { wire(); } catch (e) { console.warn('Reports', e); } }, 150); })
     .observe(document.documentElement, { childList: true, subtree: true });

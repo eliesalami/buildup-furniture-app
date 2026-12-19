@@ -285,7 +285,19 @@
     actions.innerHTML = ''; actions.appendChild(frag);
   }
 
-  function wire() { wrapRender(); wrapNav(); wrapLoad(); dash(); arrange(); }
+  // Finish the dashboard in the same moment it is drawn (Reports + Finished projects buttons and the row order),
+  // so coming back to the Dashboard never shows the half-built version first.
+  function wrapDash() {
+    if (typeof renderDashboard !== 'function' || renderDashboard.__tfcDash) return;
+    var base = renderDashboard, w = function () {
+      var r = base.apply(this, arguments);
+      try { if (window.tfReportsDash) window.tfReportsDash(); dash(); if (window.tfReportsDash) window.tfReportsDash(); dash(); arrange(); } catch (e) { console.warn('Dashboard', e); }
+      return r;
+    };
+    Object.keys(base).forEach(function (k) { w[k] = base[k]; }); w.__tfcDash = true;
+    window.renderDashboard = w; try { renderDashboard = w; } catch (e) {}
+  }
+  function wire() { wrapRender(); wrapNav(); wrapLoad(); wrapDash(); dash(); arrange(); }
   wire();
   var t = null;
   new MutationObserver(function () { if (t) return; t = setTimeout(function () { t = null; try { wire(); } catch (e) { console.warn('Closeout', e); } }, 200); })

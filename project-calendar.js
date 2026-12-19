@@ -66,11 +66,13 @@
  '#tf-project-calendar-view .tfcal-empty{padding:32px 12px;text-align:center;color:var(--m);font-size:13px;line-height:1.6}'+
  '@media(max-width:1050px){#tf-project-calendar-view .tfcal-content{grid-template-columns:minmax(0,1fr)}}'+
  '@media(max-width:760px){#tf-project-calendar-view .tfcal-head{flex-direction:column}#tf-project-calendar-view .tfcal-filters{grid-template-columns:1fr}#tf-project-calendar-view .tfcal-toolbar{align-items:flex-start}#tf-project-calendar-view .tfcal-period{min-width:140px;text-align:left}#tf-project-calendar-view .tfcal-agenda-row{grid-template-columns:1fr;gap:7px}}';
+ style.textContent+='#tf-project-calendar-view .tfcal-brand{display:flex;align-items:center;gap:14px;padding:6px 0 12px;margin-bottom:14px;border-bottom:1px solid #2a3034;cursor:pointer}#tf-project-calendar-view .tfcal-brand img{width:190px;height:48px;object-fit:contain;object-position:left center;flex:none}#tf-project-calendar-view .tfcal-brand span{color:#8f989d;font-size:12px;letter-spacing:.4px}@media(max-width:700px){#tf-project-calendar-view .tfcal-brand img{width:118px;height:32px}#tf-project-calendar-view .tfcal-brand span{display:none}}';
  document.head.appendChild(style);
  const root=document.createElement('section');
  root.id='tf-project-calendar-view';
  root.className='hidden';
  root.innerHTML=
+ '<div class="tfcal-brand" id="tfcal-brand" title="Back to Dashboard"><img src="/buildup-logo.svg" alt="buildup logo"><span>FURNITURE CATALOGUE &amp; INVENTORY</span></div>'+
  '<div class="tfcal-head"><div><div class="dashboard-eyebrow">BUILD-UP · FURNITURE PORTAL</div><h1>Project Calendar</h1><p class="tfcal-subtitle">Track build-up, furniture delivery, show and dismantling dates alongside each project’s furniture bookings.</p></div><button type="button" id="tfcal-back">← Dashboard</button></div>'+
  '<div class="tfcal-toolbar"><div class="tfcal-controls"><button type="button" id="tfcal-prev" aria-label="Previous period">‹</button><button type="button" id="tfcal-today">Today</button><button type="button" id="tfcal-next" aria-label="Next period">›</button><div id="tfcal-period" class="tfcal-period"></div></div><div class="tfcal-view-switch"><button type="button" data-tfcal-view="month" class="active">Month</button><button type="button" data-tfcal-view="week">Week</button><button type="button" data-tfcal-view="agenda">Agenda</button></div></div>'+
  '<div class="tfcal-filters"><div class="field"><label for="tfcal-project-status">Project status</label><select id="tfcal-project-status"><option value="active">Active projects</option><option value="completed">Completed projects</option><option value="all">All projects</option></select></div><div class="field"><label for="tfcal-city">City / Location</label><select id="tfcal-city"><option value="">All locations</option></select></div><div class="field"><label for="tfcal-booking-status">Furniture booking</label><select id="tfcal-booking-status"><option value="all" selected>All bookings / no booking</option><option value="active">Active bookings only</option><option value="confirmed">Confirmed</option><option value="partially_dispatched">Partially dispatched</option><option value="dispatched">Dispatched</option><option value="partially_returned">Partially returned</option><option value="returned">Returned</option><option value="cancelled">Cancelled</option></select></div><div class="field" id="tfcal-pm-wrap" style="display:none"><label for="tfcal-pm">Project Manager</label><select id="tfcal-pm"><option value="">All project managers</option></select></div></div>'+
@@ -336,7 +338,7 @@
  window.openProjectCalendar=open;
  window.tfOpenProjectCalendar=open;
  root.addEventListener('click',e=>{
-  const back=e.target.closest('#tfcal-back');
+  const back=e.target.closest('#tfcal-back')||e.target.closest('#tfcal-brand');
   if(back){restoreDashboard();return;}
   const view=e.target.closest('[data-tfcal-view]');
   if(view){state.view=view.dataset.tfcalView;render();return;}
