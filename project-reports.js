@@ -9,7 +9,7 @@
   function fmt(d) { return d ? d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : ''; }
   function num(n) { return Number(n || 0).toLocaleString(); }
   var DAY = 86400000;
-  var R = { tab: null, months: 6, pmPeriod: 'all', top: 20, rank: 'unit', open: {}, dmg: 'wait' };
+  var R = { tab: null, months: 6, pmPeriod: 'all', top: 20, rank: 'unit', open: {}, dmg: 'wait', att: 'all', month: '' };
   var THEAD = 'position:sticky;top:0;background:#1b1f22;z-index:1';
 
   // ---------- data ----------
@@ -228,7 +228,9 @@
     { k: 'unused', ico: '💤', name: 'Not used items', desc: 'Items that did not go to any project' },
     { k: 'pm', ico: '👤', name: 'Project Manager Record', desc: 'Each project manager and the projects he made' },
     { k: 'value', ico: '💎', name: 'Highest value items', desc: 'The most expensive items in the store' },
-    { k: 'damaged', ico: '⚠️', name: 'Damaged & missing items', desc: 'Recorded in return checks: waiting for approval' }
+    { k: 'damaged', ico: '⚠️', name: 'Damaged & missing items', desc: 'Recorded in return checks: waiting for approval' },
+    { k: 'attention', ico: '🛠️', name: 'Needs attention', desc: 'Items missing a photo or price, zero stock, quantities to check' },
+    { k: 'monthly', ico: '🗓️', name: 'Monthly report', desc: 'What went out, came in, was transferred or trashed in a month' }
   ];
   function sel(id, opts, cur) { return '<select id="' + id + '">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(cur) === String(o[0]) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>'; }
   function months() { return '<span class="muted small">Period</span>' + sel('tfrMonths', [[3, 'Last 3 months'], [6, 'Last 6 months'], [12, 'Last 12 months']], R.months); }
@@ -284,7 +286,86 @@
               x.ap ? '<span class="small" style="color:#4caf50">✓ Approved – removed</span><div class="muted small">' + E(x.ap.name || '') + ' · ' + E(dt(x.ap.at)) + '</div>' : '<button type="button" class="tfr-approve" data-pid="' + E(x.pid) + '" data-fid="' + E(x.fid) + '" data-type="' + x.type + '">Approved – removed</button>'];
           }), [0, 0, 0, 0, 'center', 0, 0, 0, 0]) };
     }
+    if (R.tab === 'attention') {
+      var A = attention(), pick = A.list.filter(function (x) { return R.att === 'all' || x.f[R.att]; });
+      var chip = function (x) { var c = { photo: '#7aa7ff', price: '#e0b84c', zero: '#e5534b', qty: '#F15A24' }[x]; return '<span style="display:inline-block;border:1px solid ' + c + ';color:' + c + ';border-radius:10px;padding:1px 7px;margin:1px 3px 1px 0;font-size:11px;white-space:nowrap">' + ATT[x] + '</span>'; };
+      var probs = function (x) { return Object.keys(ATT).filter(function (k) { return x.f[k]; }); };
+      R.export = { name: 'Needs attention' + (R.att === 'all' ? '' : ' - ' + ATT[R.att]), head: ['Photo', 'Code', 'Item', 'Category', 'Stock', 'Needs'], rows: pick.map(function (x) { return ['', x.code, x.name, x.cat, x.stock, probs(x).map(function (k) { return ATT[k]; }).join(', ')]; }), photos: pick.map(function (x) { return x.photo; }) };
+      var cards = Object.keys(ATT).map(function (k) { return '<button type="button" class="tfr-att" data-k="' + k + '" style="text-align:left;padding:10px 12px;border-radius:10px;' + (R.att === k ? 'outline:2px solid #F15A24' : '') + '"><div class="muted small">' + ATT[k] + '</div><b style="font-size:20px">' + num(A.n[k]) + '</b></button>'; }).join('');
+      return { tools: '<span class="muted small">Show</span>' + sel('tfrAtt', [['all', 'Everything (' + num(A.list.length) + ' items)']].concat(Object.keys(ATT).map(function (k) { return [k, ATT[k] + ' (' + num(A.n[k]) + ')']; })), R.att),
+        html: '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:10px">' + cards + '</div>' +
+          '<p class="muted" style="margin:0 0 8px">Press <b>Fix</b> to open the item and add the photo, price or correct quantity. Fixed items leave this list automatically. "Quantity to check" = items whose quantity could not be read at import (set to 0).</p>' +
+          (pick.length ? table(['Photo', 'Code', 'Item', 'Category', 'Stock', 'Needs', ''], pick.slice(0, 500).map(function (x) { return [thumb(x.photo), '<b>' + E(x.code) + '</b>', E(x.name), E(x.cat), num(x.stock), probs(x).map(chip).join(''), '<button type="button" onclick="moreInfo(\'' + E(x.id) + '\')">Fix</button>']; }), [0, 0, 0, 0, 'center', 0, 0]) : '<div class="empty">Nothing here – all good.</div>') +
+          (pick.length > 500 ? '<p class="muted small">Showing the first 500. The download has all ' + num(pick.length) + '.</p>' : '') };
+    }
+    if (R.tab === 'monthly') {
+      var M = await monthly();
+      var cardsM = [['Stock out', M.t.out, '#F15A24'], ['Sent to trash', M.t.trash, '#e5534b'], ['Stock in', M.t.inn, '#4caf50'], ['Transferred', M.t.tr, '#7aa7ff'], ['Transfer notes', M.t.notes, '#e0b84c'], ['Bookings made', M.t.book, '#b48cff']]
+        .map(function (c) { return '<div style="border:1px solid #2c3236;border-radius:10px;padding:10px 12px"><div class="muted small">' + c[0] + '</div><b style="font-size:20px;color:' + c[2] + '">' + num(c[1]) + '</b>' + (/Stock|trash|Transf/.test(c[0]) && c[0] !== 'Transfer notes' ? ' <span class="muted small">pcs</span>' : '') + '</div>'; }).join('');
+      R.export = { name: 'Monthly report ' + M.label, head: ['Photo', 'Date', 'Type', 'Code', 'Item', 'Qty', 'Details', 'Transfer note', 'By'], rows: M.rows.map(function (r) { return ['', r.date, r.type, r.code, r.name, r.qty, r.det, r.mtn, r.by]; }), photos: M.rows.map(function (r) { return r.photo; }) };
+      var tcol = { 'Stock out': '#F15A24', 'Sent to trash': '#e5534b', 'Stock in': '#4caf50', 'Transfer': '#7aa7ff' };
+      var html = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:12px">' + cardsM + '</div>' +
+        '<h3 style="margin:6px 0">Stock movements – ' + E(M.label) + '</h3>' +
+        (M.rows.length ? table(['Photo', 'Date', 'Type', 'Code', 'Item', 'Qty', 'Details', 'MTN', 'By'], M.rows.map(function (r) { return [thumb(r.photo), E(r.date), '<b style="color:' + (tcol[r.type] || '#ccc') + '">' + r.type + '</b>', '<b>' + E(r.code) + '</b>', E(r.name), num(r.qty), E(r.det), E(r.mtn), E(r.by)]; }), [0, 0, 0, 0, 0, 'center', 0, 0, 0]) : '<div class="empty">No stock movements in this month.</div>') +
+        '<h3 style="margin:14px 0 6px">Bookings made – ' + E(M.label) + '</h3>' +
+        (M.books.length ? table(['Project', 'Customer', 'Period', 'Items', 'Status'], M.books.map(function (b) { return [E(b.project_name || '') + '<div class="muted small">' + E(b.project_code || '') + '</div>', E(b.customer || ''), E(fmt(D(b.required_from || b.start_date))) + ' → ' + E(fmt(D(b.required_until || b.end_date))), num(lines(b).reduce(function (s, l) { return s + Number(l.quantity || 0); }, 0)) + ' pcs', E(b.status || '')]; })) : '<div class="empty">No bookings made in this month.</div>');
+      return { tools: '<span class="muted small">Month</span>' + sel('tfrMonth', M.options, M.key), html: html };
+    }
     return { tools: '', html: '' };
+  }
+
+  // ---------- needs attention ----------
+  var ATT = { photo: 'No photo', price: 'No price', zero: 'Zero stock', qty: 'Quantity to check' };
+  function cfo(i) { var c = i && i.custom_fields; if (typeof c === 'string') { try { c = JSON.parse(c); } catch (e) { c = {}; } } return c || {}; }
+  function attention() {
+    var n = { photo: 0, price: 0, zero: 0, qty: 0 }, list = [];
+    itemsAll().forEach(function (i) {
+      if (i.active === false) return;
+      var f = { photo: !photoOf(i.id), price: !(Number(i.unit_price) > 0), zero: !(Number(i.quantity) > 0), qty: /^QTY_REVIEW/i.test(String(cfo(i).review_flags || '')) };
+      var any = false; Object.keys(f).forEach(function (k) { if (f[k]) { n[k]++; any = true; } });
+      if (any) list.push({ id: i.id, f: f, code: i.item_code || '', name: i.description || i.name || '', cat: catName(i.category_id), stock: Number(i.quantity) || 0, photo: photoOf(i.id) });
+    });
+    list.sort(function (a, b) { return String(a.code).localeCompare(String(b.code), undefined, { numeric: true }); });
+    return { n: n, list: list };
+  }
+
+  // ---------- monthly ----------
+  var TRASHRX = /trash|dispos|scrap|damag|broken|throw|discard|write.?off/i;
+  async function monthly() {
+    var now = new Date(), opts = [];
+    for (var k = 0; k < 13; k++) { var d = new Date(now.getFullYear(), now.getMonth() - k, 1); opts.push([iso(d).slice(0, 7), d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })]); }
+    var key = R.month || opts[0][0]; R.month = key;
+    var y = +key.slice(0, 4), m = +key.slice(5, 7), a = new Date(y, m - 1, 1), b = new Date(y, m, 1);
+    var A = iso(a), B = iso(b), wideA = iso(new Date(y, m - 2, 1)), wideB = iso(new Date(y, m + 1, 1));
+    var inM = function (x) { var d = String(x.moved_on || x.created_at || '').slice(0, 10); return d >= A && d < B; };
+    var db = (function () { try { return sb; } catch (e) { return null; } })(); if (!db) throw new Error('Not connected');
+    var res = await Promise.all([
+      db.from('stock_movements').select('*').gte('created_at', wideA).lt('created_at', wideB).order('created_at'),
+      db.from('warehouse_transfers').select('*').gte('created_at', wideA).lt('created_at', wideB).order('created_at'),
+      db.from('transfer_notes').select('note_no,note_date,source_ids')
+    ]);
+    res.forEach(function (r) { if (r.error) throw r.error; });
+    var mtn = {}; (res[2].data || []).forEach(function (n) { (n.source_ids || []).forEach(function (u) { mtn[u] = (mtn[u] ? mtn[u] + ', ' : '') + 'E-' + n.note_no; }); });
+    var WH = function (w) { return w === 'uaq' ? 'Umm Al Quwain' : 'Dubai'; };
+    var it = function (id) { return itemsAll().find(function (i) { return i.id === id; }) || {}; };
+    var rows = [], t = { out: 0, trash: 0, inn: 0, tr: 0, notes: 0, book: 0 };
+    (res[0].data || []).filter(inM).forEach(function (x) {
+      var c = Number(x.change) || 0; if (!c) return;
+      var txt = [x.reason, x.note].filter(Boolean).join(' – ');
+      var type = c > 0 ? 'Stock in' : (TRASHRX.test(txt) ? 'Sent to trash' : 'Stock out');
+      if (type === 'Stock in') t.inn += c; else if (type === 'Sent to trash') t.trash += -c; else t.out += -c;
+      var i = it(x.furniture_id);
+      rows.push({ d: x.moved_on || x.created_at, date: fmt(D(x.moved_on || x.created_at)), type: type, code: x.item_code || i.item_code || '', name: x.item_name || i.description || i.name || '', qty: Math.abs(c), det: txt + (x.reference ? ' (ref ' + x.reference + ')' : '') + (x.warehouse === 'uaq' ? ' · UAQ' : ''), mtn: mtn['sm:' + x.id] || '', by: x.created_by_name || '', photo: photoOf(x.furniture_id) });
+    });
+    (res[1].data || []).filter(inM).forEach(function (x) {
+      var q = Number(x.qty) || 0; t.tr += q; var i = it(x.furniture_id);
+      rows.push({ d: x.moved_on || x.created_at, date: fmt(D(x.moved_on || x.created_at)), type: 'Transfer', code: x.item_code || i.item_code || '', name: x.item_name || i.description || i.name || '', qty: q, det: WH(x.from_wh) + ' → ' + WH(x.to_wh) + (x.note ? ' – ' + x.note : ''), mtn: mtn['wt:' + x.id] || mtn[x.id] || '', by: x.created_by_name || '', photo: photoOf(x.furniture_id) });
+    });
+    rows.sort(function (p, q) { return String(p.d).localeCompare(String(q.d)); });
+    t.notes = (res[2].data || []).filter(function (n) { var d = String(n.note_date || ''); return d >= A && d < B; }).length;
+    var books = allBookings().filter(function (bk) { var d = String(bk.created_at || '').slice(0, 10); return d >= A && d < B; });
+    t.book = books.length;
+    return { key: key, label: opts.find(function (o) { return o[0] === key; })[1], options: opts, rows: rows, books: books, t: t };
   }
 
   var view = null;
@@ -322,6 +403,9 @@
       on('tfrTop', function (x) { R.top = +x; });
       on('tfrRank', function (x) { R.rank = x; });
       on('tfrDmg', function (x) { R.dmg = x; });
+      on('tfrAtt', function (x) { R.att = x; });
+      on('tfrMonth', function (x) { R.month = x; });
+      v.querySelectorAll('.tfr-att').forEach(function (b) { b.onclick = function () { R.att = R.att === b.dataset.k ? 'all' : b.dataset.k; render(); }; });
       v.querySelectorAll('.tfr-approve').forEach(function (b) { b.onclick = function () { approve(b.dataset.pid, b.dataset.fid, b.dataset.type, b); }; });
       v.querySelectorAll('.tfr-pm').forEach(function (tr) { tr.onclick = function () { var id = tr.dataset.id; R.open[id] = !R.open[id]; render(); }; });
     } catch (e) { v.querySelector('#tfrBody').innerHTML = '<div class="empty">Could not build the report: ' + E(e.message || e) + '</div>'; }
@@ -353,7 +437,7 @@
     if (actions && !actions.querySelector('.tfr-dash')) {
       var row = actions.querySelector('.tf-dash-row-reports'); if (!row) { row = document.createElement('div'); row.className = 'tf-dash-row tf-dash-row-reports'; }
       var d = document.createElement('button'); d.type = 'button'; d.className = 'tf-dash-action tfr-dash';
-      d.innerHTML = '<span class="ico">📈</span><b>Reports</b><small>Most used, not used, PM record, value, damaged &amp; missing</small>';
+      d.innerHTML = '<span class="ico">📈</span><b>Reports</b><small>Most used, not used, PM record, value, damaged &amp; missing, needs attention, monthly</small>';
       d.onclick = function () { window.tfOpenReports(); }; row.appendChild(d); if (!row.parentNode) actions.appendChild(row);
     }
   }
