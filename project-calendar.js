@@ -292,7 +292,8 @@
    state.anchor=new Date();state.view='month';state.selected=null;
    render();
    const count=Array.isArray(projects)?projects.filter(p=>p.status!=='cancelled').length:0;
-   if(!count)$cal('tfcal-calendar-main').innerHTML='<div class="tfcal-empty">No project records were loaded. Return to Dashboard, refresh the page, and try again.</div>';
+   // Always keep the calendar (days and dates); with no projects yet, only add a short note above it.
+   if(!count){const m=$cal('tfcal-calendar-main');if(m&&!m.querySelector('.tfcal-nonote'))m.insertAdjacentHTML('afterbegin','<div class="tfcal-nonote" style="padding:8px 12px;margin-bottom:10px;border:1px dashed #3a4246;border-radius:10px;color:#9aa3a8;font-size:13px">No projects scheduled yet. When a project has dates, its build-up, furniture delivery, show and dismantling days appear on the calendar.</div>');}
   }catch(err){
    console.error('Project Schedule failed to render:',err);
    root.classList.remove('hidden');
