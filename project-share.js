@@ -85,7 +85,7 @@
     x.fillStyle = '#FF4900'; x.fillRect(0, H - 12, W, 12);
     return new Promise(function (ok) { c.toBlob(function (b) { ok(b); }, 'image/jpeg', 0.92); });
   }
-  function look() { try { return localStorage.getItem('tfShareLook2') || 'new'; } catch (e) { return 'new'; } }
+  function look() { return 'new'; }
   function setLook(v) { try { localStorage.setItem('tfShareLook2', v); } catch (e) {} }
 
   // ---------- share window ----------
@@ -94,7 +94,6 @@
     S.id = id; S.blob = null; if (S.url) { URL.revokeObjectURL(S.url); S.url = ''; }
     var files = canFiles();
     modal('Share picture',
-      '<div class="tfsh-look" style="display:flex;gap:6px;justify-content:center;margin-bottom:10px"><button type="button" data-look="new">Clean</button><button type="button" data-look="classic">Classic</button></div>' +
       '<div class="tfsh-prev"><span class="muted">Preparing picture…</span></div>' +
       (files ? '' : '<div class="muted small" style="margin-top:8px">This browser can\'t send pictures to other apps. Save the picture and attach it in WhatsApp, email or any app.</div>'),
       (fromInfo ? '<button id="tfshBack">Back</button>' : '<button onclick="closeModal()">Close</button>') +
