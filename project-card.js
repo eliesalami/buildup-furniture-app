@@ -158,7 +158,9 @@
     '@media (max-width:600px){#items .tfc-add{flex-wrap:wrap}#items .tfc-step{flex:1 1 100%;justify-content:space-between}#items .tfc-step input{flex:1 1 auto;width:auto !important}#items .tfc-step button{min-width:40px}#items .tfc-add>button{flex:1 1 100%}}';
   document.head.appendChild(css);
   var t = null;
-  function soon() { if (t) return; t = setTimeout(function () { t = null; run(); }, 60); }
+  // run in the next animation frame: still before the screen is drawn (no old-layout flash), at most once per frame
+  window.__tfCardRuns = 0;
+  function soon() { if (t) return; t = requestAnimationFrame(function () { t = null; window.__tfCardRuns++; run(); }); }
   function start() {
     var host = document.getElementById('items');
     if (!host) { setTimeout(start, 400); return; }
@@ -166,5 +168,6 @@
     ['startDate', 'endDate'].forEach(function (id) { var el = document.getElementById(id); if (el) el.addEventListener('change', soon); });
     run();
   }
+  window.tfCardRun = run;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
