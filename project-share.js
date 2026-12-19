@@ -53,9 +53,9 @@
     var W = 1080, P = 56, F = 'Inter, "Segoe UI", Arial, sans-serif';
     var pic = null; try { pic = photos[i.id]; } catch (e) {}
     var im = null; if (pic) { try { im = await loadImg(pic); } catch (e) { im = null; } }
-    var FP = 30, pw = W - 2 * P, fw = W - 2 * FP;
+    var FP = 46, pw = W - 2 * P, fw = W - 2 * FP;
     // photo area follows the photo shape (from wide 16:10 up to a little taller than square)
-    var ph = im ? Math.round(Math.max((W - 60) * 0.62, Math.min((W - 60) * 1.05, (W - 80) * im.height / im.width + 20))) : 520;
+    var ph = im ? Math.round(Math.max((W - 92) * 0.62, Math.min((W - 92) * 1.05, (W - 112) * im.height / im.width + 20))) : 520;
     var m = document.createElement('canvas').getContext('2d'); m.font = '700 46px ' + F;
     var nameLines = wrap(m, title(i), pw, 2);
     var top = 150, H = top + ph + 8 + 66 + nameLines.length * 58 + 50 + (i.dimension ? 44 : 0) + 40 + 12;
