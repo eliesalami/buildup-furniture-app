@@ -21,7 +21,7 @@
     var row = document.createElement('div'); row.className = 'tf-catrow';
     cat.parentNode.insertBefore(row, cat); row.appendChild(cat);
     sel = document.createElement('select'); sel.id = 'tfSub'; sel.setAttribute('aria-label', 'Sub-group');
-    sel.innerHTML = '<option value="">Sub-group: All</option>';
+    sel.innerHTML = '<option value="">Sub-group</option>';
     row.appendChild(sel);
     sel.addEventListener('change', function () { wanted = sel.value; render(); });
     var clr = $('clear'); if (clr) clr.addEventListener('click', function () { wanted = ''; sel.value = ''; });
@@ -42,7 +42,7 @@
     var sig = cat + '|' + ks.map(function (k) { return k + ':' + counts[k]; }).join(',');
     if (sel.dataset.sig !== sig) {
       sel.dataset.sig = sig;
-      sel.innerHTML = '<option value="">Sub-group: All' + (ks.length ? ' (' + ks.length + ')' : '') + '</option>' +
+      sel.innerHTML = '<option value="">Sub-group</option>' +
         ks.map(function (k) { return '<option value="' + E(k) + '">' + E(names[k]) + ' (' + counts[k] + ')</option>'; }).join('');
     }
     sel.disabled = !ks.length;
