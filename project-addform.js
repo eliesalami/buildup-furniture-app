@@ -40,6 +40,22 @@
       var check = function () { var v = code.value.trim(); if (!v) { hint.textContent = 'Item code is required'; hint.style.color = '#e5534b'; } else if (codeTaken(v)) { hint.textContent = v.toUpperCase() + ' already exists – next free: ' + nextCode(); hint.style.color = '#e5534b'; } else { hint.textContent = 'Next free code, you can change it'; hint.style.color = ''; } };
       code.addEventListener('input', check); check();
     }
+    // category: a real dropdown (+ New category…), the original box stays for the value
+    var catIn = f.elements.category;
+    if (catIn && !document.getElementById('tfCatPick')) {
+      var names = (g('cats') || []).map(function (c) { return String(c.name || '').trim(); }).filter(Boolean).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); });
+      var cp = document.createElement('select'); cp.id = 'tfCatPick'; cp.required = true;
+      cp.innerHTML = '<option value="">– Choose category –</option>' + names.map(function (n) { return '<option value="' + E(n) + '">' + E(n) + '</option>'; }).join('') + '<option value="__new__">＋ New category…</option>';
+      catIn.parentNode.insertBefore(cp, catIn);
+      catIn.removeAttribute('list'); catIn.placeholder = 'Type the new category'; catIn.style.display = 'none'; catIn.style.marginTop = '6px'; catIn.required = false;
+      cp.addEventListener('change', function () {
+        var isNew = cp.value === '__new__';
+        catIn.style.display = isNew ? '' : 'none'; catIn.required = isNew;
+        catIn.value = isNew ? '' : cp.value;
+        catIn.dispatchEvent(new Event('input'));
+        if (isNew) catIn.focus();
+      });
+    }
     // warehouse for the starting quantity
     var qty = f.elements.quantity;
     if (qty) {
