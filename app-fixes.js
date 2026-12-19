@@ -2541,3 +2541,21 @@ renderProjects = function () {
   }
   setInterval(ensureBtn,1500);ensureBtn();
 })();
+
+/* ===== Loading screen: hide it once the data is loaded (or the sign-in page is needed) ===== */
+(function(){
+  var sp=document.getElementById('tfSplash'); if(!sp)return;
+  var done=false;
+  function hide(){ if(done)return; done=true; sp.classList.add('tf-out'); setTimeout(function(){ try{sp.remove()}catch(e){} },450); }
+  window.tfSplashHide=hide;
+  try{
+    if(typeof load==='function'){
+      var baseLoad=load;
+      load=async function(){ try{ return await baseLoad.apply(this,arguments); } finally { setTimeout(hide,150); } };
+    }
+  }catch(e){}
+  try{ sb.auth.getSession().then(function(r){ if(!r||!r.data||!r.data.session) hide(); }).catch(hide); }catch(e){ hide(); }
+  setTimeout(hide,25000);
+  // cards are shown once they have their new layout; never keep them hidden for long
+  setTimeout(function(){ document.documentElement.classList.add('tf-cards-free'); },12000);
+})();
