@@ -26,25 +26,21 @@
       default: return false; // the new-project form is not reopened: it would lose what was typed
     }
   }
-  var stack = [], last = null, goingBack = false;
-  function changed() {
-    var now = current(); if (!now || now === last) return;
-    if (last && !goingBack) {
-      if (stack[stack.length - 1] !== last) stack.push(last);
-      if (stack.length > 25) stack.shift();
-      try { history.pushState({ tfPage: now }, ''); } catch (e) {}
-    }
-    goingBack = false; last = now; decorate();
-  }
+  // The app already turns every page / report / window into a history step (project-nav.js),
+  // so Back simply goes one step back – exactly like the phone back gesture.
+  var steps = 0, last = null;
+  try {
+    var push = history.pushState;
+    history.pushState = function () { steps++; return push.apply(this, arguments); };
+  } catch (e) {}
+  window.addEventListener('popstate', function () { if (steps > 0) steps--; });
+  function changed() { var now = current(); if (now && now !== last) { last = now; decorate(); } }
   function back() {
-    // a report open inside Reports goes back to the list of reports first
-    var rb = document.getElementById('tfrBack');
-    if (current() === 'tfReportsView' && rb) { rb.click(); return; }
-    while (stack.length) {
-      var p = stack.pop();
-      if (p !== last && p !== 'projectDetailsPage') { goingBack = true; if (open(p)) { window.scrollTo(0, 0); return; } goingBack = false; }
-    }
-    goingBack = true; if (!open('dashboardView')) goingBack = false; window.scrollTo(0, 0);
+    if (steps > 0) { history.back(); return; }
+    // nothing to go back to inside the app: go to the Dashboard (and close the calendar properly)
+    var cal = document.getElementById('tfcal-back');
+    if (current() === 'tf-project-calendar-view' && cal) { cal.click(); return; }
+    call('navDashboard'); window.scrollTo(0, 0);
   }
   window.tfBack = back;
 
@@ -85,15 +81,6 @@
     '.tf-back:hover{border-color:#FF4900 !important;color:#FF4900 !important}.tf-back span{font-size:15px;line-height:1}' +
     '.tf-back-wrap{display:flex;align-items:center;gap:0;flex-wrap:wrap}.tf-back-wrap>h1{margin:0}.tf-searchrow{display:flex !important;gap:8px;align-items:center;width:100%;min-width:0}.tf-searchrow>#search{flex:1 1 auto;min-width:0}.tf-searchrow>.tf-back{margin-right:0;height:34px;padding:0 12px !important}';
   document.head.appendChild(css);
-
-  // phone back gesture / browser back button
-  try { history.replaceState({ tfPage: current() }, ''); } catch (e) {}
-  window.addEventListener('popstate', function () {
-    var m = document.querySelector('#modalRoot .modal, #modalRoot .modalbox');
-    if (m && document.getElementById('modalRoot').children.length) { try { g('closeModal')(); } catch (e) {} try { history.pushState({ tfPage: current() }, ''); } catch (e) {} return; }
-    if (!current() || current() === 'dashboardView' && !stack.length) return;
-    back();
-  });
 
   var t = null;
   var mo = new MutationObserver(function () { if (t) return; t = setTimeout(function () { t = null; try { changed(); decorate(); } catch (e) { console.warn('Back button', e); } }, 60); });
