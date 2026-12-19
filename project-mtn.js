@@ -23,7 +23,7 @@
   window.tfMtnWire = function (root, byUid) {
     var btn = root.querySelector('#tfmNote'); if (!btn) return;
     function picked() { return Array.prototype.slice.call(root.querySelectorAll('.tfm-pick:checked')).map(function (c) { return byUid[c.dataset.uid]; }).filter(Boolean); }
-    function sync() { var n = picked().length; btn.disabled = !n; btn.textContent = n ? 'Transfer Note (' + n + ')' : 'Transfer Note'; }
+    function sync() { var n = picked().length, any = root.querySelectorAll('.tfm-pick').length; btn.disabled = !n; btn.textContent = n ? 'Make Transfer Note (' + n + ')' : (any ? 'Make Transfer Note – tick lines first' : 'Make Transfer Note – no new lines'); btn.title = n ? 'Create a numbered Material Transfer Note for the ticked lines' : (any ? 'Tick lines in the Note column first' : 'All stock out / transfer / removed lines already have a note'); }
     root.querySelectorAll('.tfm-pick').forEach(function (c) { c.addEventListener('change', sync); });
     btn.onclick = async function () {
       var rows = picked(); if (!rows.length) return;
