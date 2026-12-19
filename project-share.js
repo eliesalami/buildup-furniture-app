@@ -58,11 +58,18 @@
     var ph = im ? Math.round(Math.max((W - 60) * 0.62, Math.min((W - 60) * 1.05, (W - 80) * im.height / im.width + 20))) : 520;
     var m = document.createElement('canvas').getContext('2d'); m.font = '700 46px ' + F;
     var nameLines = wrap(m, title(i), pw, 2);
-    var top = 132, H = top + ph + 8 + 66 + nameLines.length * 58 + 50 + (i.dimension ? 44 : 0) + 40 + 12;
+    var top = 150, H = top + ph + 8 + 66 + nameLines.length * 58 + 50 + (i.dimension ? 44 : 0) + 40 + 12;
     var c = document.createElement('canvas'); c.width = W; c.height = H; var x = c.getContext('2d');
     x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H);
-    try { var logo = await loadImg('/buildup-logo-dark.svg'); x.drawImage(logo, P - 6, 38, 270, 270 * 176 / 687); } catch (e) { x.fillStyle = '#0a0a0a'; x.font = '700 50px ' + F; x.fillText('Buildup', P, 92); }
-    x.fillStyle = '#6b6b6b'; x.font = '500 26px ' + F; x.textAlign = 'right'; x.fillText('Furniture catalogue', W - P, 90); x.textAlign = 'left';
+    try {
+      var logo = await loadImg('/buildup-logo-dark.svg'), lw = 340, lh = lw * 176 / 687, lx = P - 8, ly = 34;
+      x.drawImage(logo, lx, ly, lw, lh);
+      // make the "buildup" word a little bolder (the square mark stays as it is)
+      x.save(); x.beginPath(); x.rect(lx + lh * 1.02, ly - 4, lw, lh + 8); x.clip();
+      [[1.2, 0], [0, 0.8], [1.2, 0.8], [0.6, 0.4]].forEach(function (d) { x.drawImage(logo, lx + d[0], ly + d[1], lw, lh); });
+      x.restore();
+    } catch (e) { x.fillStyle = '#0a0a0a'; x.font = '800 60px ' + F; x.fillText('Buildup', P, 100); }
+    x.fillStyle = '#6b6b6b'; x.font = '500 26px ' + F; x.textAlign = 'right'; x.fillText('Furniture catalogue', W - P, 88); x.textAlign = 'left';
     if (im) { var ip = 10, s = Math.min((fw - 2 * ip) / im.width, (ph - 2 * ip) / im.height), w = im.width * s, h = im.height * s; x.drawImage(im, FP + (fw - w) / 2, top + (ph - h) / 2, w, h); }
     else { x.fillStyle = '#f3f3f1'; x.fillRect(FP, top, fw, ph); x.fillStyle = '#9a9a9a'; x.font = '500 34px ' + F; x.textAlign = 'center'; x.fillText('No photo', W / 2, top + ph / 2); x.textAlign = 'left'; }
     x.strokeStyle = '#a9a9a5'; x.lineWidth = 3; x.strokeRect(FP + 1.5, top + 1.5, fw - 3, ph);
