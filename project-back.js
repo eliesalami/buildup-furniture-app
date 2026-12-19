@@ -67,7 +67,7 @@
     btn.onclick = function (e) { e.preventDefault(); back(); };
     var holder = h1.parentNode;
     if (holder && holder.classList && holder.classList.contains('row')) holder.insertBefore(btn, holder.firstChild);
-    else { var wrap = document.createElement('div'); wrap.className = 'tf-back-wrap'; wrap.appendChild(btn); h1.parentNode.insertBefore(wrap, h1); }
+    else { var wrap = document.createElement('div'); wrap.className = 'tf-back-wrap'; h1.parentNode.insertBefore(wrap, h1); wrap.appendChild(btn); wrap.appendChild(h1); }
   }
 
   // catalogue: Back sits in the (sticky) search box line, so it is visible on computer and phone
@@ -83,7 +83,7 @@
   var css = document.createElement('style');
   css.textContent = '.tf-back{display:inline-flex !important;align-items:center;gap:6px;margin-right:12px;padding:7px 14px !important;border-radius:999px !important;border:1px solid #3a4246 !important;background:#1b1f22 !important;color:#f5f6f6 !important;font-weight:600;font-size:13px !important;cursor:pointer;white-space:nowrap;flex:none}' +
     '.tf-back:hover{border-color:#FF4900 !important;color:#FF4900 !important}.tf-back span{font-size:15px;line-height:1}' +
-    '.tf-back-wrap{margin:0 0 10px}.tf-searchrow{display:flex !important;gap:8px;align-items:center;width:100%;min-width:0}.tf-searchrow>#search{flex:1 1 auto;min-width:0}.tf-searchrow>.tf-back{margin-right:0;height:34px;padding:0 12px !important}';
+    '.tf-back-wrap{display:flex;align-items:center;gap:0;flex-wrap:wrap}.tf-back-wrap>h1{margin:0}.tf-searchrow{display:flex !important;gap:8px;align-items:center;width:100%;min-width:0}.tf-searchrow>#search{flex:1 1 auto;min-width:0}.tf-searchrow>.tf-back{margin-right:0;height:34px;padding:0 12px !important}';
   document.head.appendChild(css);
 
   // phone back gesture / browser back button
