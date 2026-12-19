@@ -5,7 +5,7 @@
   if (window.__tfBack) return; window.__tfBack = true;
   function g(n) { try { return eval(n); } catch (e) { return window[n]; } }
   function call(n) { var f = g(n); if (typeof f === 'function') { f(); return true; } return false; }
-  var PAGES = ['dashboardView', 'projectDetailsPage', 'catalogView', 'bookingsView', 'projectsView', 'activityView', 'tfReportsView'];
+  var PAGES = ['dashboardView', 'projectDetailsPage', 'catalogView', 'bookingsView', 'projectsView', 'activityView', 'tfReportsView', 'tf-project-calendar-view'];
   function current() {
     for (var k = 0; k < PAGES.length; k++) { var el = document.getElementById(PAGES[k]); if (el && !el.classList.contains('hidden')) return PAGES[k]; }
     return null;
@@ -16,6 +16,7 @@
       case 'catalogView': return call('navCatalogue');
       case 'projectsView': return call('navProjects');
       case 'bookingsView': return call('navBookings');
+      case 'tf-project-calendar-view': if (window.openProjectCalendar) { window.openProjectCalendar(); return true; } return false;
       case 'tfReportsView': if (window.tfOpenReports) { window.tfOpenReports(); return true; } return false;
       case 'activityView': {
         var el = document.getElementById('activityView'); if (!el) return false;
@@ -53,7 +54,7 @@
     // turn any existing "← Back to Dashboard" / "← All reports" button into the same Back button
     view.querySelectorAll('button').forEach(function (b) {
       var t = (b.textContent || '').trim();
-      if (!b.classList.contains('tf-back') && (/^←\s*Back to Dashboard$/i.test(t) || b.id === 'tfrBack')) {
+      if (!b.classList.contains('tf-back') && (/^←\s*(Back to )?Dashboard$/i.test(t) || b.id === 'tfrBack')) {
         if (b.id === 'tfrBack') { b.style.display = 'none'; return; }
         b.style.display = 'none';
       }
