@@ -58,16 +58,10 @@
         b.style.display = 'none';
       }
     });
+    if (page === 'catalogView') { catBack(); return; }
     if (view.querySelector('.tf-back')) return;
     var h1 = view.querySelector('h1');
-    if (!h1) {
-      // the catalogue has no title: put Back at the start of the "… items" line
-      var rc = view.querySelector('#resultCount'), row = rc && rc.closest('.row');
-      if (!row) return;
-      var b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'tf-back'; b2.innerHTML = '<span aria-hidden="true">←</span> Back'; b2.title = 'Back to the previous page';
-      b2.onclick = function (e) { e.preventDefault(); back(); };
-      row.insertBefore(b2, row.firstChild); return;
-    }
+    if (!h1) return;
     var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tf-back'; btn.innerHTML = '<span aria-hidden="true">←</span> Back'; btn.title = 'Back to the previous page';
     btn.onclick = function (e) { e.preventDefault(); back(); };
     var holder = h1.parentNode;
@@ -75,10 +69,20 @@
     else { var wrap = document.createElement('div'); wrap.className = 'tf-back-wrap'; wrap.appendChild(btn); h1.parentNode.insertBefore(wrap, h1); }
   }
 
+  // catalogue: Back sits in the (sticky) search box line, so it is visible on computer and phone
+  function catBack() {
+    if (document.getElementById('tfBackCat')) return;
+    var input = document.getElementById('search'); if (!input || !input.parentNode) return;
+    var row = document.createElement('div'); row.className = 'tf-searchrow';
+    input.parentNode.insertBefore(row, input);
+    var b = document.createElement('button'); b.type = 'button'; b.id = 'tfBackCat'; b.className = 'tf-back'; b.innerHTML = '<span aria-hidden="true">←</span> Back'; b.title = 'Back to the previous page';
+    b.onclick = function (e) { e.preventDefault(); back(); };
+    row.appendChild(b); row.appendChild(input);
+  }
   var css = document.createElement('style');
   css.textContent = '.tf-back{display:inline-flex !important;align-items:center;gap:6px;margin-right:12px;padding:7px 14px !important;border-radius:999px !important;border:1px solid #3a4246 !important;background:#1b1f22 !important;color:#f5f6f6 !important;font-weight:600;font-size:13px !important;cursor:pointer;white-space:nowrap;flex:none}' +
     '.tf-back:hover{border-color:#FF4900 !important;color:#FF4900 !important}.tf-back span{font-size:15px;line-height:1}' +
-    '.tf-back-wrap{margin:0 0 10px}';
+    '.tf-back-wrap{margin:0 0 10px}.tf-searchrow{display:flex !important;gap:8px;align-items:center;width:100%;min-width:0}.tf-searchrow>#search{flex:1 1 auto;min-width:0}.tf-searchrow>.tf-back{margin-right:0;height:34px;padding:0 12px !important}';
   document.head.appendChild(css);
 
   // phone back gesture / browser back button
