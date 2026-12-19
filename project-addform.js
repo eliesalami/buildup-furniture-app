@@ -51,13 +51,20 @@
     var name = f.elements.name, nf = name && name.closest('.field');
     if (nf) {
       var row = document.createElement('div'); row.className = 'filters';
-      row.innerHTML = '<div class="field"><label>Sub-group</label><input name="tf_sub" list="tfSubOptions" placeholder="Choose or type"><datalist id="tfSubOptions"></datalist></div>' +
+      row.innerHTML = '<div class="field"><label>Sub-group</label><select name="tf_sub_pick" id="tfSubPick"></select><input name="tf_sub" id="tfSubNew" placeholder="Type the new sub-group" style="display:none;margin-top:6px"></div>' +
         '<div class="field"><label>Brand</label><input name="tf_brand" placeholder="Optional"></div>' +
         '<div class="field"><label>Model No</label><input name="tf_model" placeholder="Optional"></div>' +
         '<div class="field"><label>Colour</label><input name="tf_colour" placeholder="Optional"></div>';
       nf.parentNode.insertBefore(row, nf.nextSibling);
-      var cat = f.elements.category, dl = row.querySelector('#tfSubOptions');
-      var fill = function () { dl.innerHTML = subsFor(cat && cat.value).map(function (s) { return '<option value="' + E(s) + '">'; }).join(''); };
+      var cat = f.elements.category, pick = row.querySelector('#tfSubPick'), typed = row.querySelector('#tfSubNew');
+      var sync = function () { var isNew = pick.value === '__new__'; typed.style.display = isNew ? '' : 'none'; if (!isNew) typed.value = pick.value; else { typed.value = ''; typed.focus(); } };
+      var fill = function () {
+        var subs = subsFor(cat && cat.value), keep = pick.value;
+        pick.innerHTML = (cat && cat.value.trim() ? '<option value="">' + (subs.length ? '– Choose sub-group (' + subs.length + ') –' : '– No sub-groups yet –') + '</option>' : '<option value="">– Choose the category first –</option>') +
+          subs.map(function (x) { return '<option value="' + E(x) + '">' + E(x) + '</option>'; }).join('') + '<option value="__new__">＋ New sub-group…</option>';
+        if (keep && (keep === '__new__' || subs.indexOf(keep) >= 0)) pick.value = keep; else { pick.value = ''; typed.value = ''; typed.style.display = 'none'; }
+      };
+      pick.addEventListener('change', sync);
       if (cat) { cat.addEventListener('input', fill); cat.addEventListener('change', fill); } fill();
     }
   }
