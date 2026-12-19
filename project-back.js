@@ -59,7 +59,15 @@
       }
     });
     if (view.querySelector('.tf-back')) return;
-    var h1 = view.querySelector('h1'); if (!h1) return;
+    var h1 = view.querySelector('h1');
+    if (!h1) {
+      // the catalogue has no title: put Back at the start of the "… items" line
+      var rc = view.querySelector('#resultCount'), row = rc && rc.closest('.row');
+      if (!row) return;
+      var b2 = document.createElement('button'); b2.type = 'button'; b2.className = 'tf-back'; b2.innerHTML = '<span aria-hidden="true">←</span> Back'; b2.title = 'Back to the previous page';
+      b2.onclick = function (e) { e.preventDefault(); back(); };
+      row.insertBefore(b2, row.firstChild); return;
+    }
     var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tf-back'; btn.innerHTML = '<span aria-hidden="true">←</span> Back'; btn.title = 'Back to the previous page';
     btn.onclick = function (e) { e.preventDefault(); back(); };
     var holder = h1.parentNode;
