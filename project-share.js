@@ -48,12 +48,54 @@
     return new Promise(function (ok) { c2.toBlob(function (b) { ok(b); }, 'image/jpeg', 0.9); });
   }
 
+  // ---------- new look: full-width photo + dark info panel ----------
+  function rr(x, X, Y, w, h, r) { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r); x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath(); }
+  async function makeCardNew(i) {
+    var W = 1080, P = 60, F = 'Inter, "Segoe UI", Arial, sans-serif';
+    var pic = null; try { pic = photos[i.id]; } catch (e) {}
+    var im = null; if (pic) { try { im = await loadImg(pic); } catch (e) { im = null; } }
+    // photo area follows the photo shape (between landscape 4:3 and square)
+    var ph = im ? Math.round(Math.max(W * 0.72, Math.min(W, W * im.height / im.width))) : 620;
+    // measure the text first
+    var m = document.createElement('canvas').getContext('2d'); m.font = '700 50px ' + F;
+    var nameLines = wrap(m, title(i), W - 2 * P, 2);
+    var chips = []; if (i.dimension) chips.push(['Size', String(i.dimension)]); chips.push(['In store', Number(i.quantity || 0) + ' ' + (i.unit || '')]);
+    var infoH = 40 + 50 + 18 + nameLines.length * 62 + 34 + 64 + 70;
+    var H = ph + 10 + infoH, c = document.createElement('canvas'); c.width = W; c.height = H;
+    var x = c.getContext('2d');
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, ph);
+    if (im) { var pad = 36, s = Math.min((W - 2 * pad) / im.width, (ph - 2 * pad) / im.height), w = im.width * s, h = im.height * s; x.drawImage(im, (W - w) / 2, (ph - h) / 2, w, h); }
+    else { x.fillStyle = '#f1f1f1'; x.fillRect(0, 0, W, ph); x.fillStyle = '#9a9a9a'; x.font = '500 34px ' + F; x.textAlign = 'center'; x.fillText('No photo', W / 2, ph / 2); x.textAlign = 'left'; }
+    try { var logo = await loadImg('/buildup-logo-dark.svg'), lw = 210, lh = lw * 176 / 687; x.fillStyle = 'rgba(255,255,255,.88)'; rr(x, 26, 24, lw + 32, lh + 22, 14); x.fill(); x.drawImage(logo, 42, 35, lw, lh); } catch (e) {}
+    x.fillStyle = '#FF4900'; x.fillRect(0, ph, W, 10);
+    var top = ph + 10; x.fillStyle = '#15191b'; x.fillRect(0, top, W, H - top);
+    var y = top + 40 + 40;
+    x.fillStyle = '#FF4900'; x.font = '700 40px ' + F; x.fillText(i.item_code || 'No code', P, y);
+    var cat = catName(i); if (cat) { x.fillStyle = '#9aa3a8'; x.font = '500 28px ' + F; x.textAlign = 'right'; x.fillText(cat, W - P, y); x.textAlign = 'left'; }
+    y += 18; x.fillStyle = '#ffffff'; x.font = '700 50px ' + F;
+    nameLines.forEach(function (l) { y += 62; x.fillText(l, P, y); });
+    y += 34; var cx = P;
+    chips.forEach(function (ch) {
+      x.font = '500 26px ' + F; var lw2 = x.measureText(ch[0] + '  ').width; x.font = '700 28px ' + F; var vw = x.measureText(ch[1]).width;
+      var cw = Math.min(W - P - cx, lw2 + vw + 44); if (cw < 120) return;
+      x.fillStyle = '#262c30'; rr(x, cx, y, cw, 64, 32); x.fill();
+      x.fillStyle = '#9aa3a8'; x.font = '500 26px ' + F; x.fillText(ch[0], cx + 22, y + 42);
+      x.fillStyle = '#ffffff'; x.font = '700 28px ' + F; var t = ch[1]; while (x.measureText(t).width > cw - lw2 - 44 && t.length > 3) t = t.slice(0, -2) + '…';
+      x.fillText(t, cx + 22 + lw2, y + 42); cx += cw + 14;
+    });
+    x.fillStyle = '#6f797e'; x.font = '500 24px ' + F; x.textAlign = 'right'; x.fillText('buildup.ae', W - P, H - 28); x.textAlign = 'left';
+    return new Promise(function (ok) { c.toBlob(function (b) { ok(b); }, 'image/jpeg', 0.92); });
+  }
+  function look() { try { return localStorage.getItem('tfShareLook') || 'new'; } catch (e) { return 'new'; } }
+  function setLook(v) { try { localStorage.setItem('tfShareLook', v); } catch (e) {} }
+
   // ---------- share window ----------
   window.tfShareItem = async function (id, fromInfo) {
     var i = item(id); if (!i) { toast('Furniture item not found.'); return; }
     S.id = id; S.blob = null; if (S.url) { URL.revokeObjectURL(S.url); S.url = ''; }
     var files = canFiles();
     modal('Share picture',
+      '<div class="tfsh-look" style="display:flex;gap:6px;justify-content:center;margin-bottom:10px"><button type="button" data-look="new">New look</button><button type="button" data-look="classic">Classic</button></div>' +
       '<div class="tfsh-prev"><span class="muted">Preparing picture…</span></div>' +
       (files ? '' : '<div class="muted small" style="margin-top:8px">This browser can\'t send pictures to other apps. Save the picture and attach it in WhatsApp, email or any app.</div>'),
       (fromInfo ? '<button id="tfshBack">Back</button>' : '<button onclick="closeModal()">Close</button>') +
@@ -63,12 +105,20 @@
     var back = box.querySelector('#tfshBack'); if (back) back.onclick = function () { moreInfo(id); };
     box.querySelector('#tfshSave').onclick = function () { save(i); };
     var go = box.querySelector('#tfshGo'); if (go) go.onclick = function () { share(i); };
-    try {
-      var blob = await makeCard(i);
-      if (S.id !== id || !document.body.contains(box)) return;
-      S.blob = blob; S.url = URL.createObjectURL(blob);
-      box.querySelector('.tfsh-prev').innerHTML = '<img src="' + S.url + '" alt="Item picture">';
-    } catch (e) { box.querySelector('.tfsh-prev').innerHTML = '<span class="muted">Could not prepare the picture. Please try again.</span>'; }
+    var build = async function () {
+      var lk = look();
+      box.querySelectorAll('.tfsh-look button').forEach(function (b) { var on = b.dataset.look === lk; b.className = on ? 'primary' : ''; });
+      S.blob = null;
+      try {
+        var blob = lk === 'classic' ? await makeCard(i) : await makeCardNew(i);
+        if (S.id !== id || !document.body.contains(box) || look() !== lk) return;
+        if (S.url) URL.revokeObjectURL(S.url);
+        S.blob = blob; S.url = URL.createObjectURL(blob);
+        box.querySelector('.tfsh-prev').innerHTML = '<img src="' + S.url + '" alt="Item picture">';
+      } catch (e) { box.querySelector('.tfsh-prev').innerHTML = '<span class="muted">Could not prepare the picture. Please try again.</span>'; }
+    };
+    box.querySelectorAll('.tfsh-look button').forEach(function (b) { b.onclick = function () { if (look() === b.dataset.look) return; setLook(b.dataset.look); box.querySelector('.tfsh-prev').innerHTML = '<span class="muted">Preparing picture…</span>'; build(); }; });
+    await build();
   };
   function save(i) {
     if (!S.blob) { toast('The picture is still being prepared.'); return; }
